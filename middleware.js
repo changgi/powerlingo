@@ -5,7 +5,8 @@
    · 비밀번호를 맞히면 30일짜리 쿠키를 주고, 그 뒤로는 index.html과 /api/* 모두 그대로 통과
    · 쿠키가 없으면 페이지 요청엔 로그인 화면을, /api 요청엔 401 JSON을 돌려준다
    · 앱 설정을 바꾸면 최대 30초 안에 반영된다 (설정을 30초 동안 기억해 두기 때문) */
-export const config = { matcher: ['/((?!favicon\\.ico|robots\\.txt).*)'] };
+// 아이콘·manifest·서비스 워커는 비밀번호 없이도 내려준다 (설치 화면에 아이콘이 나오려면 필요; 비밀 정보는 없음)
+export const config = { matcher: ['/((?!favicon\\.ico|robots\\.txt|manifest\\.json|sw\\.js|apple-touch-icon\\.png|android-chrome-.*\\.png|favicon-.*\\.png).*)'] };
 
 const COOKIE = 'mylingo_auth';
 const SALT = 'mylingo-gate';

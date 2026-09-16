@@ -12,7 +12,10 @@ mylingo/
 │   ├── voices.js     GET  /api/voices   ElevenLabs 음성 목록
 │   ├── usage.js      GET  /api/usage    ElevenLabs 이번 달 사용량
 │   └── context.js    GET  /api/context  AI 키 상태·모델 목록  ·  POST AI 문장 만들기 ('대화 속에서 써 보기' · '문장 늘리기')
-├── middleware.js     비밀번호 문 (앱 설정의 '사이트 비밀번호' 또는 APP_PASSWORD 환경변수)
+├── middleware.js     비밀번호 문 (앱 설정의 '사이트 잠금' — 기본은 잠그지 않음)
+├── manifest.json     앱 설치용 (이름·아이콘·독립 실행) — index.html이 연결
+├── sw.js             서비스 워커 (앱 설치 조건 + 오프라인에 마지막 화면)
+├── android-chrome-192x192.png · android-chrome-512x512.png · apple-touch-icon.png · favicon.ico · favicon-16x16.png · favicon-32x32.png
 ├── vercel.json       캐시 헤더
 ├── package.json
 ├── .env.example      환경변수 목록 (설명 포함)
@@ -60,6 +63,12 @@ vercel --prod
 1. 사이트 주소를 열면 (비밀번호가 있으면 입력 뒤) 헤더 아래에 **"Supabase 연결됨 · 표현 N개"**가 보여야 합니다.
 2. 설정(오른쪽 위) → "저장 위치"에 프로젝트 ID, ElevenLabs·AI 항목에 `(서버)`가 보이는지 확인합니다.
 3. 카드의 파형 버튼으로 ElevenLabs 재생, 카드를 펼쳐 "대화 속에서 써 보기"가 AI 문장으로 채워지는지 봅니다.
+
+## 3-1. 휴대폰에 앱으로 설치
+
+- **안드로이드(Chrome)**: 사이트를 열고 메뉴(⋮) → **앱 설치** (또는 주소창의 설치 아이콘). `manifest.json`·`sw.js`·아이콘이 루트에 있어 "바로가기"가 아니라 앱으로 설치되고, 인터넷이 없어도 마지막 화면이 열립니다.
+- **아이폰(Safari)**: 공유(□↑) → **홈 화면에 추가**. `apple-touch-icon.png`가 아이콘으로 쓰이고 전체 화면(독립 실행)으로 열립니다.
+- 아이콘을 바꾸려면 같은 이름의 파일로 교체하고 다시 배포하세요. 설치된 앱의 아이콘은 재설치해야 바뀝니다.
 
 ## 4. 보안 메모
 

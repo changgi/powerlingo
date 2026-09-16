@@ -3,8 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+
 <title>창기창기의 마이링고</title>
+<!-- 앱 설치(PWA)·아이콘: 아이콘 파일들은 index.html과 같은 폴더에 둔다 -->
+<link rel="manifest" href="./manifest.json" crossorigin="use-credentials">
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<meta name="theme-color" content="#FBF8F1">
+<meta name="application-name" content="마이링고">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="마이링고">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Nanum+Myeongjo:wght@400;700&display=swap" rel="stylesheet">
 <meta name="description" content="업무에서 쓰는 영어 표현을 모아 두고 틈틈이 복습하는 나만의 단어장">
@@ -3656,8 +3668,16 @@ async function loadServerConfig() {
     }
   } catch { /* 서버 함수가 없으면(정적 호스팅) 파일 안의 값을 쓴다 */ }
 }
+/* 앱으로 설치되게(안드로이드 '앱 설치' · 오프라인에 마지막 화면) 서비스 워커 등록 — https에서만 동작 */
+function registerServiceWorker() {
+  const secure = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+  if (!('serviceWorker' in navigator) || !secure) return;
+  navigator.serviceWorker.register('/sw.js').then(reg => {
+    reg.addEventListener('updatefound', () => { const w = reg.installing; if (!w) return; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast('새 버전이 준비됐어요 — 새로고침하면 적용돼요', { ms: 8000, action: { label: '새로고침', fn: () => location.reload() } }); }); });
+  }).catch(() => { /* 등록 실패는 조용히 — 앱 자체는 그대로 동작 */ });
+}
 async function init() {
-  loadSettings(); applyTheme(); bindEvents(); render();
+  loadSettings(); applyTheme(); bindEvents(); render(); registerServiceWorker();
   await loadServerConfig();
   await loadAll();
   probeElevenLabs(); probeContextAPI();
