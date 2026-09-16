@@ -1,0 +1,85 @@
+# 창기창기의 마이링고 — Vercel 배포
+
+업무 영어 표현 단어장. 정적 `index.html` 하나에 `/api` 서버리스 함수 몇 개를 붙인 구조라 Vercel 무료(Hobby) 플랜으로 충분합니다.
+
+```
+mylingo/
+├── index.html        앱 전체 (더블클릭해서 열어도 그대로 동작)
+├── api/
+│   ├── _lib.js       공통 도우미 (밑줄 파일은 API 경로가 되지 않음)
+│   ├── config.js     GET  /api/config   Supabase 주소·anon 키 (환경변수) → 앱이 시작할 때 읽음
+│   ├── tts.js        GET  /api/tts      서버에 ElevenLabs 키가 있나  ·  POST 음성 만들기
+│   ├── voices.js     GET  /api/voices   ElevenLabs 음성 목록
+│   ├── usage.js      GET  /api/usage    ElevenLabs 이번 달 사용량
+│   └── context.js    GET  /api/context  AI 키 상태·모델 목록  ·  POST AI 문장 만들기 ('대화 속에서 써 보기' · '문장 늘리기')
+├── middleware.js     비밀번호 문 (앱 설정의 '사이트 비밀번호' 또는 APP_PASSWORD 환경변수)
+├── vercel.json       캐시 헤더
+├── package.json
+├── .env.example      환경변수 목록 (설명 포함)
+└── mylingo_supabase.sql   Supabase 테이블 (entries · context_sentences · expansion_steps · settings) — 새 테이블이 추가되면 다시 실행
+```
+
+## 1. 배포 (둘 중 하나)
+
+**A. GitHub → Vercel (권장, 이후 수정은 push만 하면 자동 배포)**
+
+1. 이 폴더를 GitHub 저장소에 올립니다 (`.gitignore`에 `.env*`가 있어 키 파일은 올라가지 않음).
+2. [vercel.com/new](https://vercel.com/new) → 저장소 Import → Framework Preset은 **Other** (빌드 명령·출력 폴더 모두 비움) → Deploy.
+3. 프로젝트 → **Settings → Environment Variables** 에서 아래 표의 변수를 넣고, **Deployments → 최신 배포 → Redeploy** (환경변수는 다시 배포해야 반영됩니다).
+
+**B. Vercel CLI**
+
+```bash
+npm i -g vercel
+cd mylingo
+vercel            # 처음 한 번: 로그인·프로젝트 연결 (질문은 기본값 Enter)
+vercel env add APP_PASSWORD        # 변수마다 반복 (production 선택)
+vercel --prod
+```
+
+## 2. 환경변수
+
+| 이름 | 필수 | 설명 |
+|---|---|---|
+| `APP_PASSWORD` | 선택 | 사이트 비밀번호의 기본값. **앱 설정 → "사이트 비밀번호"에서 켜고 끄고 비밀번호를 정할 수 있고, 그 설정이 저장되면 이 변수보다 우선**합니다(설정은 Supabase settings 테이블의 appGate 행에 해시로 저장). 둘 다 없으면 URL을 아는 누구나 단어장을 읽고 쓸 수 있습니다. |
+| `SUPABASE_URL` | 선택 | `https://<프로젝트ID>.supabase.co`. 비우면 `index.html` 안에 적힌 프로젝트(yezoroyjphtubfmslmgt)를 씁니다. |
+| `SUPABASE_ANON_KEY` | 선택 | anon public key. `SUPABASE_URL`과 함께 넣어야 적용됩니다. |
+| `ELEVENLABS_API_KEY` | 선택 | 넣으면 브라우저에 키를 저장하지 않아도 ElevenLabs 재생·음성 목록·사용량이 됩니다. |
+| `ELEVENLABS_VOICE_ID` | 선택 | 기본 음성 ID (비우면 Sarah). 앱 설정에서 고른 음성이 우선. |
+| `ELEVENLABS_MODEL` | 선택 | 기본 모델 (비우면 `eleven_multilingual_v2`). 앱 설정이 우선. |
+| `ANTHROPIC_API_KEY` | 선택 | 셋 중 하나만 있어도 AI 문장 생성이 됩니다 (브라우저에 키가 없을 때 서버가 대신 호출). |
+| `OPENAI_API_KEY` | 선택 | |
+| `GEMINI_API_KEY` | 선택 | |
+| `AI_PROVIDER` | 선택 | 여러 키가 있을 때 기본 회사: `anthropic` \| `openai` \| `gemini` (앱 설정의 "AI 회사"가 우선) |
+| `AI_MODEL_ANTHROPIC` / `AI_MODEL_OPENAI` / `AI_MODEL_GEMINI` | 선택 | 서버 기본 모델. 비우면 `claude-sonnet-5` / `gpt-5.6-terra` / `gemini-3.8-flash`. |
+
+우선순위: 앱 설정 화면에 넣은 브라우저 키가 있으면 그것을 먼저 쓰고, 없으면 서버 환경변수를 씁니다. 서버 키를 쓸 때는 설정 화면의 키 칸을 **비워** 두세요 (설정 화면 "지금 연결"에 `Vercel 환경변수 … (서버)`로 표시되면 정상).
+
+## 3. 배포 후 확인
+
+1. 사이트 주소를 열면 (비밀번호가 있으면 입력 뒤) 헤더 아래에 **"Supabase 연결됨 · 표현 N개"**가 보여야 합니다.
+2. 설정(오른쪽 위) → "저장 위치"에 프로젝트 ID, ElevenLabs·AI 항목에 `(서버)`가 보이는지 확인합니다.
+3. 카드의 파형 버튼으로 ElevenLabs 재생, 카드를 펼쳐 "대화 속에서 써 보기"가 AI 문장으로 채워지는지 봅니다.
+
+## 4. 보안 메모
+
+- Supabase anon 키는 원래 공개용이고, 이 앱은 로그인 없이 쓰도록 테이블을 열어 두었습니다(RLS 정책 `using (true)`). 그래서 **사이트 비밀번호를 켜 두는 것**을 권합니다 — 앱 설정에서 켜거나 `APP_PASSWORD` 환경변수로. 앱 설정의 비밀번호 문은 미들웨어가 Supabase의 `settings.appGate`를 읽어야 하므로 `SUPABASE_URL`·`SUPABASE_ANON_KEY` 환경변수가 있어야 동작합니다. Pro 플랜이면 Vercel 자체의 Deployment Protection을 대신 써도 됩니다.
+- 비밀번호를 잊었을 때: Supabase Table Editor → `settings` → `appGate` 행을 지우면 문이 풀립니다(그 뒤 앱에서 다시 설정).
+- ElevenLabs·AI 키는 서버 함수 안에서만 쓰이고 브라우저로 내려가지 않습니다. `/api/config`는 Supabase 주소와 anon 키만 돌려줍니다.
+- 비밀번호를 바꾸면 기존 쿠키는 모두 무효가 됩니다.
+
+## 5. 로컬에서 돌리기
+
+- 그냥 `index.html`을 더블클릭하면 됩니다 (서버 함수 없이 브라우저 키 방식).
+- 서버 함수까지 같이 보려면: `cp .env.example .env.local` 로 채운 뒤 `vercel dev` → http://localhost:3000
+
+## 6. 문제 해결
+
+| 증상 | 확인할 것 |
+|---|---|
+| "테이블이 아직 없어요" | `mylingo_supabase.sql`을 Supabase SQL Editor에서 실행 |
+| 설정에 `(서버)`가 안 뜸 | 환경변수 이름 오타, 넣은 뒤 **Redeploy** 했는지 |
+| `/api/...` 가 404 | 폴더 이름이 `api`인지, 파일이 저장소 루트 기준 `api/*.js`인지 |
+| `/api/...` 가 401 | 비밀번호 화면에서 로그인하지 않았거나 쿠키 만료(30일) |
+| AI 문장이 "응답 형식을 읽지 못했어요" | 모델 이름 확인(설정 → 내 계정 모델 불러오기) |
+| Hobby 플랜에서 함수 시간 초과 | `api/context.js`·`api/tts.js`의 `maxDuration`(60초)은 Hobby 상한 이내이지만, 더 짧게 잡힌 프로젝트 설정이 있으면 Settings → Functions 확인 |

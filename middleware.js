@@ -1,0 +1,73 @@
+/* middleware.js — 사이트 비밀번호 문 (Vercel Routing Middleware, Edge 런타임)
+   켜고 끄는 방법 두 가지:
+   ① 앱 설정 화면의 "사이트 비밀번호" — 사용 여부와 비밀번호를 앱에서 정하면 Supabase settings 테이블의 appGate 행에
+      { enabled, hash } 로 저장되고, 이 미들웨어가 그 값을 읽는다 (비밀번호 원문은 저장하지 않고 SHA-256 해시만). ← 이 설정이 있으면 이것이 우선
+   ② Vercel 환경변수 APP_PASSWORD — ①을 한 번도 저장하지 않았을 때의 기본값
+   · 비밀번호를 맞히면 30일짜리 쿠키를 주고, 그 뒤로는 index.html과 /api/* 모두 그대로 통과
+   · 쿠키가 없으면 페이지 요청엔 로그인 화면을, /api 요청엔 401 JSON을 돌려준다
+   · 앱 설정을 바꾸면 최대 30초 안에 반영된다 (설정을 30초 동안 기억해 두기 때문) */
+export const config = { matcher: ['/((?!favicon\\.ico|robots\\.txt).*)'] };
+
+const COOKIE = 'mylingo_auth';
+const SALT = 'mylingo-gate';
+const CACHE_MS = Number(process.env.GATE_CACHE_MS || 30000);
+
+async function sha(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* Supabase settings 테이블의 appGate 값 { enabled, hash } — 30초 캐시 */
+let cache = { at: 0, gate: undefined };
+async function readGate() {
+  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, ''), key = (process.env.SUPABASE_ANON_KEY || '').trim();
+  if (!url || !key) return null;
+  if (cache.gate !== undefined && Date.now() - cache.at < CACHE_MS) return cache.gate;
+  try {
+    const r = await fetch(`${url}/rest/v1/settings?select=value&key=eq.appGate`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+    const rows = r.ok ? await r.json() : [];
+    const v = Array.isArray(rows) && rows[0] ? rows[0].value : null;
+    cache = { at: Date.now(), gate: v && typeof v === 'object' ? v : null };
+  } catch { cache = { at: Date.now(), gate: cache.gate === undefined ? null : cache.gate }; }
+  return cache.gate;
+}
+
+function loginPage(msg = '') {
+  return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>창기창기의 마이링고 · 비밀번호</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F7F7F5;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI",Roboto,sans-serif;color:#1F2937}
+form{background:#fff;border:1px solid #E5E7EB;border-radius:16px;padding:28px 24px;width:min(360px,90vw);box-shadow:0 8px 30px rgba(0,0,0,.06)}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 16px;color:#6B7280;font-size:13px}
+input{width:100%;box-sizing:border-box;height:44px;border:1px solid #E5E7EB;border-radius:10px;padding:0 12px;font-size:16px}button{margin-top:12px;width:100%;height:44px;border:0;border-radius:10px;background:#111827;color:#fff;font-size:15px;font-weight:600}
+.err{color:#B91C1C;font-size:13px;margin:10px 0 0}</style></head><body>
+<form method="post" action="/login"><h1>창기창기의 마이링고</h1><p>비밀번호를 입력하세요</p>
+<input type="password" name="password" autocomplete="current-password" autofocus required><button type="submit">들어가기</button>${msg ? `<div class="err">${esc(msg)}</div>` : ''}</form></body></html>`,
+    { status: msg ? 401 : 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
+export default async function middleware(req) {
+  const envPw = (process.env.APP_PASSWORD || '').trim();
+  const gate = await readGate(); // null = 앱에서 정한 적 없음
+  const enabled = gate ? !!gate.enabled : !!envPw;
+  const hash = gate && typeof gate.hash === 'string' && gate.hash ? gate.hash : (envPw ? await sha(envPw + '|' + SALT) : '');
+  const url = new URL(req.url);
+  const token = hash ? await sha(hash + '|cookie') : '';
+
+  if (url.pathname === '/login' && req.method === 'POST') { // 로그인은 문이 꺼져 있어도 처리 (앱에서 비밀번호를 켜자마자 이 브라우저를 로그인시키기 위해)
+    let given = '';
+    try { const form = await req.formData(); given = String(form.get('password') || ''); } catch { given = ''; }
+    const wantsJson = (req.headers.get('accept') || '').includes('application/json');
+    if (hash && (await sha(given + '|' + SALT)) === hash) {
+      const headers = { 'set-cookie': `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 24 * 3600}` };
+      return wantsJson ? new Response(JSON.stringify({ ok: true }), { status: 200, headers: { ...headers, 'content-type': 'application/json' } }) : new Response(null, { status: 303, headers: { ...headers, location: '/' } });
+    }
+    return wantsJson ? new Response(JSON.stringify({ ok: false, error: '비밀번호가 맞지 않아요' }), { status: 401, headers: { 'content-type': 'application/json' } }) : loginPage('비밀번호가 맞지 않아요');
+  }
+  if (!enabled || !hash) return; // 문 꺼짐 → 그대로 통과
+  const cookies = (req.headers.get('cookie') || '').split(';').map(s => s.trim());
+  if (cookies.includes(`${COOKIE}=${token}`)) {
+    if (url.pathname === '/login') return Response.redirect(new URL('/', req.url), 303);
+    return; // 인증됨 → 통과
+  }
+  if (url.pathname.startsWith('/api/')) return new Response(JSON.stringify({ error: 'unauthorized — 비밀번호 화면(사이트 주소)에서 먼저 로그인하세요' }), { status: 401, headers: { 'content-type': 'application/json; charset=utf-8' } });
+  return loginPage();
+}

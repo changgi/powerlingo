@@ -1,0 +1,12 @@
+{
+  "name": "mylingo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "창기창기의 마이링고 — 업무 영어 표현 단어장 (Vercel 배포용: 정적 index.html + /api 서버리스 함수)",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel --prod"
+  }
+}
