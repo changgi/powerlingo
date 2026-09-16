@@ -41,7 +41,7 @@ vercel --prod
 
 | 이름 | 필수 | 설명 |
 |---|---|---|
-| `APP_PASSWORD` | 선택 | 사이트 비밀번호의 기본값. **앱 설정 → "사이트 비밀번호"에서 켜고 끄고 비밀번호를 정할 수 있고, 그 설정이 저장되면 이 변수보다 우선**합니다(설정은 Supabase settings 테이블의 appGate 행에 해시로 저장). 둘 다 없으면 URL을 아는 누구나 단어장을 읽고 쓸 수 있습니다. |
+| `APP_PASSWORD` | 선택 | 사이트 비밀번호(환경변수 방식). **기본은 잠그지 않음**이고, 앱 설정 → "사이트 잠금"에서 "환경변수 APP_PASSWORD"를 골랐을 때만 이 값으로 잠깁니다(또는 "앱에서 정한 비밀번호"). 이 변수가 있어도 앱에서 고르기 전에는 비밀번호를 묻지 않습니다. |
 | `SUPABASE_URL` | 선택 | `https://<프로젝트ID>.supabase.co`. 비우면 `index.html` 안에 적힌 프로젝트(yezoroyjphtubfmslmgt)를 씁니다. |
 | `SUPABASE_ANON_KEY` | 선택 | anon public key. `SUPABASE_URL`과 함께 넣어야 적용됩니다. |
 | `ELEVENLABS_API_KEY` | 선택 | 넣으면 브라우저에 키를 저장하지 않아도 ElevenLabs 재생·음성 목록·사용량이 됩니다. |
@@ -63,7 +63,7 @@ vercel --prod
 
 ## 4. 보안 메모
 
-- Supabase anon 키는 원래 공개용이고, 이 앱은 로그인 없이 쓰도록 테이블을 열어 두었습니다(RLS 정책 `using (true)`). 그래서 **사이트 비밀번호를 켜 두는 것**을 권합니다 — 앱 설정에서 켜거나 `APP_PASSWORD` 환경변수로. 앱 설정의 비밀번호 문은 미들웨어가 Supabase의 `settings.appGate`를 읽어야 하므로 `SUPABASE_URL`·`SUPABASE_ANON_KEY` 환경변수가 있어야 동작합니다. Pro 플랜이면 Vercel 자체의 Deployment Protection을 대신 써도 됩니다.
+- Supabase anon 키는 원래 공개용이고, 이 앱은 로그인 없이 쓰도록 테이블을 열어 두었습니다(RLS 정책 `using (true)`). 기본은 잠그지 않음이므로 공개 주소라면 앱 설정 → "사이트 잠금"에서 비밀번호를 켜 두는 것을 권합니다. 앱 설정의 비밀번호 문은 미들웨어가 Supabase의 `settings.appGate`를 읽어야 하므로 `SUPABASE_URL`·`SUPABASE_ANON_KEY` 환경변수가 있어야 동작합니다. Pro 플랜이면 Vercel 자체의 Deployment Protection을 대신 써도 됩니다.
 - 비밀번호를 잊었을 때: Supabase Table Editor → `settings` → `appGate` 행을 지우면 문이 풀립니다(그 뒤 앱에서 다시 설정).
 - ElevenLabs·AI 키는 서버 함수 안에서만 쓰이고 브라우저로 내려가지 않습니다. `/api/config`는 Supabase 주소와 anon 키만 돌려줍니다.
 - 비밀번호를 바꾸면 기존 쿠키는 모두 무효가 됩니다.

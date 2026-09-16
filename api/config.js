@@ -7,6 +7,6 @@ export default async function handler(req, res) {
   const url = env('SUPABASE_URL').replace(/\/+$/, ''), key = env('SUPABASE_ANON_KEY');
   const out = {};
   if (url && key) { out.supabaseUrl = url; out.supabaseAnonKey = key; }
-  out.passwordProtected = !!env('APP_PASSWORD');
+  out.passwordProtected = !!env('APP_PASSWORD'); // 환경변수 APP_PASSWORD 존재 여부 (실제 잠금 방식은 앱 설정 appGate가 정함)
   return json(res, 200, out);
 }

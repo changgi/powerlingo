@@ -1,8 +1,7 @@
 /* middleware.js — 사이트 비밀번호 문 (Vercel Routing Middleware, Edge 런타임)
-   켜고 끄는 방법 두 가지:
-   ① 앱 설정 화면의 "사이트 비밀번호" — 사용 여부와 비밀번호를 앱에서 정하면 Supabase settings 테이블의 appGate 행에
-      { enabled, hash } 로 저장되고, 이 미들웨어가 그 값을 읽는다 (비밀번호 원문은 저장하지 않고 SHA-256 해시만). ← 이 설정이 있으면 이것이 우선
-   ② Vercel 환경변수 APP_PASSWORD — ①을 한 번도 저장하지 않았을 때의 기본값
+   잠금 방식은 앱 설정 화면의 "사이트 비밀번호"에서 고른다 → Supabase settings 테이블의 appGate 행 { mode, hash }
+     mode 'off' = 잠그지 않음 (환경변수 APP_PASSWORD가 있어도 무시) · 'app' = 앱에서 정한 비밀번호(SHA-256 해시만 저장) · 'env' = 환경변수 APP_PASSWORD
+   기본값은 'off' — 앱에서 고르기 전에는 환경변수 APP_PASSWORD가 있어도 잠그지 않는다
    · 비밀번호를 맞히면 30일짜리 쿠키를 주고, 그 뒤로는 index.html과 /api/* 모두 그대로 통과
    · 쿠키가 없으면 페이지 요청엔 로그인 화면을, /api 요청엔 401 JSON을 돌려준다
    · 앱 설정을 바꾸면 최대 30초 안에 반영된다 (설정을 30초 동안 기억해 두기 때문) */
@@ -47,8 +46,9 @@ input{width:100%;box-sizing:border-box;height:44px;border:1px solid #E5E7EB;bord
 export default async function middleware(req) {
   const envPw = (process.env.APP_PASSWORD || '').trim();
   const gate = await readGate(); // null = 앱에서 정한 적 없음
-  const enabled = gate ? !!gate.enabled : !!envPw;
-  const hash = gate && typeof gate.hash === 'string' && gate.hash ? gate.hash : (envPw ? await sha(envPw + '|' + SALT) : '');
+  // 잠금 방식: off(잠그지 않음) · app(앱에서 정한 비밀번호) · env(환경변수 APP_PASSWORD). 기본은 off — 앱 설정에서 고르기 전에는 잠그지 않는다
+  const mode = gate ? (['off', 'app', 'env'].includes(gate.mode) ? gate.mode : (gate.enabled ? (gate.hash ? 'app' : 'env') : 'off')) : 'off';
+  const hash = mode === 'app' ? (typeof gate.hash === 'string' ? gate.hash : '') : mode === 'env' && envPw ? await sha(envPw + '|' + SALT) : '';
   const url = new URL(req.url);
   const token = hash ? await sha(hash + '|cookie') : '';
 
@@ -62,7 +62,7 @@ export default async function middleware(req) {
     }
     return wantsJson ? new Response(JSON.stringify({ ok: false, error: '비밀번호가 맞지 않아요' }), { status: 401, headers: { 'content-type': 'application/json' } }) : loginPage('비밀번호가 맞지 않아요');
   }
-  if (!enabled || !hash) return; // 문 꺼짐 → 그대로 통과
+  if (mode === 'off' || !hash) return; // 잠그지 않음(또는 쓸 비밀번호가 없음) → 그대로 통과
   const cookies = (req.headers.get('cookie') || '').split(';').map(s => s.trim());
   if (cookies.includes(`${COOKIE}=${token}`)) {
     if (url.pathname === '/login') return Response.redirect(new URL('/', req.url), 303);
