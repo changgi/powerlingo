@@ -25,11 +25,13 @@ export default async function handler(req, res) {
   const provider = providers[String(b.provider || '').toLowerCase()] ? String(b.provider).toLowerCase() : def;
   if (!provider) return json(res, 503, { error: 'AI 키가 설정되지 않았어요 (ANTHROPIC_API_KEY · OPENAI_API_KEY · GEMINI_API_KEY 중 하나)' });
   const english = String(b.english || '').trim(); if (!english) return json(res, 400, { error: 'english가 비어 있어요' });
-  const meaning = String(b.meaning || '').trim(), model = aiModelFor(provider, b.model);
+  // 입력 상한 — 긴 문장은 프롬프트·비용을 키우고 앱의 카드에도 맞지 않는다
+  if (english.length > 300) return json(res, 400, { error: `english가 너무 길어요 (300자 이내, 지금 ${english.length}자)` });
+  const meaning = String(b.meaning || '').trim().slice(0, 500), model = aiModelFor(provider, b.model);
   const kind = ['more', 'fill', 'expand', 'extend', 'expfill'].includes(b.kind) ? b.kind : 'full';
   const group = b.group === 'after' ? 'after' : 'before';
-  const existing = Array.isArray(b.existing) ? b.existing.map(String).slice(0, 40) : [];
-  const usedTags = Array.isArray(b.usedTags) ? b.usedTags.map(String).slice(0, 20) : [];
+  const existing = Array.isArray(b.existing) ? b.existing.map(x => String(x).slice(0, 300)).slice(0, 40) : [];
+  const usedTags = Array.isArray(b.usedTags) ? b.usedTags.map(x => String(x).slice(0, 60)).slice(0, 20) : [];
   const prompt = kind === 'more' ? contextMorePrompt(english, meaning, group, existing)
     : kind === 'fill' ? contextFillPrompt(english, meaning, group, String(b.en || '').trim(), String(b.ko || '').trim())
     : kind === 'expand' ? expandPrompt(english, meaning)

@@ -339,6 +339,8 @@ textarea.p-input{width:100%;margin-top:12px;border:1px solid var(--line);border-
 .toast button{color:#FCD34D;font-weight:700;white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){.detail{animation:in .15s ease-out}}
 @keyframes in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+/* 움직임 줄이기 설정: 전환·애니메이션을 끄고 즉시 상태만 바꾼다 */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 /* 화면에는 보이지 않는 섹션 제목 — 스크린리더의 구획 이동용 */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -365,9 +367,10 @@ textarea.p-input{width:100%;margin-top:12px;border:1px solid var(--line);border-
   <!-- ① 입력 영역 -->
   <section class="composer" aria-label="표현 추가">
     <h2 class="sr-only">표현 추가</h2>
-    <input class="en-in" id="inEnglish" type="text" placeholder="예) Let's / circle back / on this / next week." autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
-    <textarea id="inMeaning" rows="2" placeholder="뜻 (첫 줄) · 메모 (둘째 줄부터)"></textarea>
+    <input class="en-in" id="inEnglish" type="text" maxlength="200" placeholder="예) Let's / circle back / on this / next week." autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+    <textarea id="inMeaning" rows="2" maxlength="2000" placeholder="뜻 (첫 줄) · 메모 (둘째 줄부터)"></textarea>
     <div class="row">
+      <h3 class="sr-only">사용 빈도</h3>
       <div class="seg" role="group" aria-label="사용 빈도" id="segCurrency">
         <button type="button" data-v="common" aria-pressed="false">🔥 자주 씀</button>
         <button type="button" data-v="neutral" aria-pressed="true">보통</button>
@@ -3135,6 +3138,7 @@ function render() {
 }
 
 /* ── 입력 영역 (2.2절) ── */
+const MAX_EN = 200, MAX_MEANING = 2000;
 function updateAddButton() { els.btnAdd.disabled = !els.inEnglish.value.trim(); }
 function setCurrency(v) {
   state.currency = v;
@@ -3142,6 +3146,8 @@ function setCurrency(v) {
 }
 async function addFromComposer() {
   const english = els.inEnglish.value.trim(); if (!english) return;
+  if (english.length > MAX_EN) { toast(`표현이 너무 길어요 — ${MAX_EN}자 이내로 적어 주세요 (지금 ${english.length}자)`, { ms: 5000 }); els.inEnglish.focus(); return; }
+  if (els.inMeaning.value.length > MAX_MEANING) { toast(`뜻·메모가 너무 길어요 — ${MAX_MEANING}자 이내로 적어 주세요`, { ms: 5000 }); els.inMeaning.focus(); return; }
   const [meaning, ...rest] = els.inMeaning.value.split('\n');
   const key = normalizeKey(english);
   if (key && state.entries.some(e => normalizeKey(e.english) === key) && !confirm('이미 같은 표현이 있어요. 그래도 추가할까요?')) return;
