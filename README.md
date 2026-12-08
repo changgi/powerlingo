@@ -7,6 +7,7 @@ mylingo/
 ├── index.html        앱 전체 (더블클릭해서 열어도 그대로 동작)
 ├── api/
 │   ├── _lib.js       공통 도우미 (밑줄 파일은 API 경로가 되지 않음)
+│   ├── health.js     GET  /api/health  Supabase에 닿는지 서버에서 먼저 확인 (닿지 않으면 앱이 요청을 보내지 않고 사본을 보여 줌)
 │   ├── config.js     GET  /api/config   Supabase 주소·anon 키 (환경변수) → 앱이 시작할 때 읽음
 │   ├── tts.js        GET  /api/tts      서버에 ElevenLabs 키가 있나  ·  POST 음성 만들기
 │   ├── voices.js     GET  /api/voices   ElevenLabs 음성 목록
