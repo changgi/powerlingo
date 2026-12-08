@@ -1,0 +1,5 @@
+/* 자체 호스팅 — 외부 CDN 요청 0. 원본: Google Fonts / Pretendard (SIL OFL 1.1) */
+@font-face{font-family:"Gaegu";font-style:normal;font-weight:400;font-display:swap;src:url("gaegu-400.woff2") format("woff2")}
+@font-face{font-family:"Gaegu";font-style:normal;font-weight:700;font-display:swap;src:url("gaegu-700.woff2") format("woff2")}
+@font-face{font-family:"Nanum Myeongjo";font-style:normal;font-weight:400;font-display:swap;src:url("nanum-myeongjo-400.woff2") format("woff2")}
+@font-face{font-family:"Nanum Myeongjo";font-style:normal;font-weight:700;font-display:swap;src:url("nanum-myeongjo-700.woff2") format("woff2")}
