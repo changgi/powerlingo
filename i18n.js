@@ -116,12 +116,15 @@
 };
   var RULES = [["^(\\d+)개$", "g", "$1 items"], ["Supabase 연결됨 · 표현 (\\d+)개", "g", "Supabase connected · $1 expressions"], ["^표현 (\\d+)개$", "g", "$1 expressions"], ["^저장된 표현 (\\d+)개$", "g", "$1 saved expressions"], ["^복습 (\\d+)$", "g", "Review $1"], ["^연습 (\\d+)$", "g", "Practice $1"], ["^재생 (\\d+)$", "g", "Played $1"], ["^(\\d+)/(\\d+) 추가$", "g", "Added $1/$2"], ["^(\\d+)/(\\d+)$", "g", "$1/$2"], ["용어 (\\d+)개", "g", "$1 terms"]];
   var TITLE_EN = "MyLingo — Changgi's work English phrasebook";
-  var SITE_CSS = "\nhtml[lang=\"en\"] .card .en{font-family:inherit}\n";
+  var SITE_CSS = "\nhtml[lang=\"en\"] .card .en{font-family:inherit}\n\nhtml[lang=\"en\"] #btnSettings{min-width:44px}\nhtml[lang=\"en\"] #chips .chip{min-width:44px}\n";
 
   var KO = /[\uac00-\ud7af]/;
   var script = document.currentScript || document.querySelector('script[src*="i18n.js"]');
   var theme = (script && script.dataset && script.dataset.theme) || 'dark';
   var useBlocks = !(script && script.dataset && script.dataset.blocks === 'off');
+  // Server-rendered React (Next.js) hydrates on load; touching the DOM before that
+  // makes React throw removeChild errors. Sites set data-when="load" to translate after it.
+  var whenLoad = !!(script && script.dataset && script.dataset.when === 'load') || window.__I18N_WHEN__ === 'load';
 
   var params;
   try { params = new URLSearchParams(location.search); } catch (e) { params = null; }
@@ -266,6 +269,13 @@
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-  else start();
+  function boot() {
+    var delay = (script && script.dataset && script.dataset.delay) || window.__I18N_DELAY__ || 0;
+    if (whenLoad) setTimeout(start, Number(delay) || 150);
+    else start();
+  }
+  if (document.readyState === 'complete') boot();
+  else if (whenLoad) window.addEventListener('load', boot);
+  else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();
