@@ -69,7 +69,7 @@ const paintChrome = () => {
   const licenses = $('#footLicenses');
   if (licenses) {
     licenses.innerHTML = '';
-    licenses.appendChild(document.createTextNode(`${t('foot.licenses')} · `));
+    licenses.appendChild(document.createTextNode(`${t('foot.licenses')}: `));
     const items = [
       ['Project Gutenberg', 'https://www.gutenberg.org/policy/license.html'],
       ['Standard Ebooks', 'https://standardebooks.org/about'],
@@ -77,7 +77,7 @@ const paintChrome = () => {
       ['Simple Wikipedia', 'https://simple.wikipedia.org/wiki/Wikipedia:Copyrights'],
     ];
     items.forEach(([name, href], i) => {
-      if (i) licenses.appendChild(document.createTextNode(' · '));
+      if (i) licenses.appendChild(document.createTextNode(', '));
       const a = document.createElement('a');
       a.href = href;
       a.target = '_blank';

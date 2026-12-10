@@ -588,6 +588,7 @@ export function renderWords(root) {
     const b = el('button', 'btn ghost small', t(`words.export${kind === 'md' ? 'Md' : kind === 'txt' ? 'Txt' : 'Json'}`));
     b.type = 'button';
     b.dataset.export = kind;
+    if (!all.length) b.disabled = true;
     exp.appendChild(b);
   }
   bar.append(count, search, exp);
@@ -602,6 +603,7 @@ export function renderWords(root) {
     const rows = wordStore.all().filter(x => !q || x.w.toLowerCase().includes(q) || (x.gloss || '').toLowerCase().includes(q));
     list.innerHTML = '';
     count.textContent = t('words.count', { n: rows.length });
+    exp.querySelectorAll('[data-export]').forEach(b => { b.disabled = !rows.length; });
     if (!rows.length) {
       list.appendChild(el('p', 'muted empty-line', t('words.empty')));
       return;

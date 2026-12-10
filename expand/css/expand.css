@@ -528,11 +528,14 @@ mark { background: var(--hl-2); color: inherit; padding: 0 2px; border-radius: 3
 }
 .foot-h { margin: 0 0 2px; font-size: 12.5px; letter-spacing: .08em; color: var(--muted); font-weight: 700; text-transform: uppercase; }
 .foot-col { display: flex; flex-direction: column; align-items: flex-start; }
-.foot-col a {
+.foot-col > a {
   display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; padding: 6px 0;
   color: var(--ink-2); text-decoration: none; font-size: 13.5px;
 }
-.foot-col a:hover { color: var(--accent-ink); text-decoration: underline; }
+.foot-col > a:hover { color: var(--accent-ink); text-decoration: underline; }
+/* 라이선스 줄의 링크는 문장 안에 흐르게 둔다 */
+.foot-claim a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; }
+.foot-claim a:hover { color: var(--accent-ink); }
 .foot-brand { margin: 0 0 6px; font-weight: 650; font-size: 13.5px; }
 .foot-claim { margin: 0 0 6px; font-size: 15px; line-height: 1.6; color: var(--muted); }
 .foot-version { margin: 0 0 6px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
