@@ -817,3 +817,6 @@ html.rd-night .se-cover { box-shadow: none; background: var(--line-2); }
 @media (max-width: 860px) {
   .dock { background: var(--card); backdrop-filter: none; }
 }
+
+/* 오디오 독은 불투명하게 — 뒤 본문이 비쳐 읽기 방해하지 않도록(테두리·그림자로 띄운다) */
+.dock { background: var(--card); backdrop-filter: none; }
