@@ -6,7 +6,7 @@
 import { t, lang } from './i18n.js';
 import * as api from './api.js';
 import { localLookup, grammarOf, posLabel, analyzeSentence, contextNote, splitByWord, phraseRanges } from './lexicon.js';
-import { words as wordStore, progress, settings, lexicon, audioPos } from './store.js';
+import { words as wordStore, progress, settings, lexicon, audioPos, readpos, bookmarks, bookKey } from './store.js';
 import { player } from './player.js';
 
 const CHUNK = 70;                       // 한 번에 그리는 문단 수 (긴 책에서도 화면이 멈추지 않게)
@@ -49,6 +49,28 @@ export const reader = {
   token: 0,                       // 늦게 도착한 응답을 버리는 표식
   follow: false,                  // 오디오 장을 따라 본문을 옮길지
   _rov: null,                     // 지금 Tab 으로 잡히는 낱말(roving tabindex)
+  lastPi: 0,                      // 화면 맨 위에 있는 문단(진도·책갈피 기준)
+  savedPos: null,                 // 이 책의 지난번 자리
+
+  keyOf(book = this.book) {
+    if (!book) return '';
+    const id = this.source === 'wiki' ? (book.wiki || book.title) : book.id;
+    return bookKey(this.source, id);
+  },
+
+  /* 문단 번호가 몇 번째 장에 속하는지 — '3장 · 12문단'처럼 적기 위해 */
+  chapterOf(pi) {
+    let idx = -1;
+    for (let i = 0; i < this.chapters.length; i += 1) { if (this.chapters[i].i <= pi) idx = i; else break; }
+    return idx >= 0 ? { index: idx, title: this.chapters[idx].title } : { index: -1, title: '' };
+  },
+
+  positionLabel(pi) {
+    const ch = this.chapterOf(pi);
+    return ch.index >= 0
+      ? t('reader.posChapter', { ch: ch.index + 1, p: pi + 1 })
+      : t('reader.posPara', { p: pi + 1 });
+  },
 
   async mount(root, params) {
     this.root = root;
@@ -62,8 +84,9 @@ export const reader = {
       : (await import('./data-books.js')).byId(id) || { id, title: `Gutenberg #${id}`, author: '', ko: '', level: '', lv: 0, se: '' };
     this.book = book;
     this.source = wiki ? 'wiki' : 'gutenberg';
+    this.savedPos = readpos.get(this.keyOf(book)) || null;
     this.paras = []; this.chapters = []; this.rendered = 0; this.occ.clear(); this.cur = null; this.cache.clear(); this.ctx = null;
-    this.tab = 'word';
+    this.tab = 'word'; this.lastPi = 0;
 
     root.innerHTML = '';
     root.appendChild(this.shell());
@@ -101,10 +124,15 @@ export const reader = {
     this.setLoading(false);
     this.paintBar();
     this.renderNext(true);
-    this.restore();
+    this.markBookmarks();
+    /* 화면이 위로 튀긴 뒤(렌더 끝의 scrollTo)에 지난번 자리로 옮긴다 */
+    setTimeout(() => this.restore(), 80);
     const chRaw = params.get('ch');
     const chParam = chRaw === null || chRaw === '' ? NaN : Number(chRaw);
     if (Number.isFinite(chParam) && chParam >= 0) setTimeout(() => this.jumpToChapter(chParam), 80);
+    const pRaw = params.get('para');
+    const pParam = pRaw === null || pRaw === '' ? NaN : Number(pRaw);
+    if (Number.isFinite(pParam) && pParam > 0) setTimeout(() => this.jumpPara(pParam), 100);
     this._onChapter = (e) => {
       if (!this.follow || !this.book || !player.book) return;
       const lb = player.book;
@@ -123,6 +151,8 @@ export const reader = {
 
   unmount() {
     this.token += 1;
+    this.saveNow();
+    this.hideResumeToast();
     if (this._onChapter) { document.removeEventListener('plx:chapter', this._onChapter); this._onChapter = null; }
     if (this._onKey && this.$text) this.$text.removeEventListener('keydown', this._onKey);
     this._rov = null; this.follow = false;
@@ -152,6 +182,7 @@ export const reader = {
       <button type="button" class="icon-btn only-wide" data-act="bigger" aria-label="${t('reader.fontBigger')}" title="${t('reader.fontBigger')}"><span aria-hidden="true" class="aa big">A+</span></button>
       <button type="button" class="icon-btn only-narrow" data-act="font" aria-label="${t('reader.fontCycle')}" title="${t('reader.fontCycle')}"><span aria-hidden="true" class="aa big">Aa</span></button>
       <button type="button" class="icon-btn" data-act="night" aria-label="${t('reader.theme')}" title="${t('reader.theme')}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+      <button type="button" class="icon-btn" data-act="bookmark" aria-label="${t('reader.bookmark')}" title="${t('reader.bookmark')}" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z"/></svg></button>
       <button type="button" class="icon-btn" data-act="chapters" aria-label="${t('reader.chapters')}" title="${t('reader.chapters')}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>`;
     bar.append(back, titles, tools);
 
@@ -244,6 +275,7 @@ export const reader = {
     const meta = [b.author, b.level ? t(`level.${b.level}`) : (this.source === 'wiki' ? 'Simple English Wikipedia' : '')].filter(Boolean).join(' · ');
     if (meta) head.appendChild(el('p', 'book-head-meta', meta));
     if (b.note) head.appendChild(el('p', 'book-head-note', b.note[lang()] || b.note.ko));
+    if (this.savedPos && (this.savedPos.pi || 0) > 0) head.appendChild(this.resumeLine());
     const acts = el('div', 'book-head-acts');
     if (b.lv) {
       const pos = audioPos.get(`lv:${b.lv}`);
@@ -283,6 +315,27 @@ export const reader = {
     }
     head.appendChild(acts);
     head.appendChild(el('p', 'key-hint', t('reader.keyHint')));
+  },
+
+  /* 이어 읽기 줄 — 지난번에 멈춘 자리로 바로 데려간다 */
+  resumeLine() {
+    const box = el('div', 'resume-note');
+    const where = this.positionLabel(this.savedPos.pi || 0);
+    box.appendChild(el('span', 'resume-text', t('reader.resumeLine', { where })));
+    const go = el('button', 'btn small', t('reader.resumeGo'));
+    go.type = 'button';
+    go.addEventListener('click', () => this.jumpPara(this.savedPos.pi || 0));
+    const fresh = el('button', 'btn ghost small', t('reader.startOver'));
+    fresh.type = 'button';
+    fresh.addEventListener('click', () => {
+      readpos.clear(this.keyOf());
+      this.savedPos = null;
+      this.paintHead();
+      this.$text.scrollIntoView({ block: 'start' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    });
+    box.append(go, fresh);
+    return box;
   },
 
   renderEmptyPanel() {
@@ -389,6 +442,7 @@ export const reader = {
       }
     }
     if (first) this.updateProgress();
+    if (bookmarks.count()) this.markBookmarks();
   },
 
   paragraph(text, pi) {
@@ -766,6 +820,10 @@ export const reader = {
       return;
     }
     if (a === 'chapters') return this.openChapters();
+    if (a === 'bookmark') return this.openBookmarkSheet();
+    if (a === 'closeSheet') { act.closest('.chapter-sheet')?.remove(); return; }
+    if (a === 'saveBm') return this.saveBookmark(act);
+    if (a === 'delBm') return this.deleteBookmark(act);
     if (a === 'jump') {
       const pi = Number(act.dataset.pi);
       this.jumpTo(pi, Number(act.dataset.si || 0));
@@ -782,7 +840,124 @@ export const reader = {
       this.jumpTo(pi, 0);
       return;
     }
-    if (a === 'top') { this.$text.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+    if (a === 'top') { act.closest('.chapter-sheet')?.remove(); this.$text.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  },
+
+  /* ── 문단 책갈피 ─────────────────────────────────────────────────────────
+     지금 화면 맨 위 문단에 메모를 달아 둔다. 단어장(#/words)에서 모아 보고,
+     눌러서 그 자리로 돌아온다. 본문에는 옅은 종이색으로 표시한다. */
+  paintBookmarkBtn() {
+    const btn = this.root?.querySelector('[data-act="bookmark"]');
+    if (!btn || !this.book) return;
+    const on = bookmarks.has(this.keyOf(), this.lastPi || 0);
+    const label = on ? t('reader.bookmarkEdit') : t('reader.bookmark');
+    btn.setAttribute('aria-pressed', String(on));
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+  },
+
+  markBookmarks() {
+    if (!this.book || !this.$text) return;
+    const set = new Set(bookmarks.forBook(this.keyOf()).map(x => x.pi));
+    this.$text.querySelectorAll('p[data-pi]').forEach(p => {
+      p.classList.toggle('bm', set.has(Number(p.dataset.pi)));
+    });
+  },
+
+  openBookmarkSheet(piArg) {
+    const key = this.keyOf();
+    if (!key || !this.paras.length) return;
+    const pi = Number.isFinite(Number(piArg)) ? Number(piArg) : (this.lastPi || 0);
+    const exist = bookmarks.get(key, pi);
+    const ch = this.chapterOf(pi);
+    const sheet = el('div', 'chapter-sheet');
+    sheet.innerHTML = `
+      <div class="sheet-card" role="dialog" aria-modal="true" aria-label="${t('reader.bookmark')}">
+        <div class="sheet-head">
+          <h2>${t('reader.bookmark')}</h2>
+          <button type="button" class="icon-btn" data-act="closeSheet" aria-label="${t('common.close')}">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="sheet-body">
+          <p class="src"></p>
+          <p class="quote bm-quote"></p>
+          <label class="bm-note"><span>${t('reader.bookmarkNote')}</span>
+            <textarea maxlength="500" rows="3" placeholder="${t('reader.bookmarkPlaceholder')}"></textarea>
+          </label>
+          <p class="muted bm-hint">${t('reader.bookmarkHint')}</p>
+        </div>
+        <div class="sheet-foot bm-foot">
+          <button type="button" class="btn primary" data-act="saveBm">${t('common.save')}</button>
+          ${exist ? `<button type="button" class="btn ghost" data-act="delBm">${t('common.delete')}</button>` : ''}
+        </div>
+      </div>`;
+    sheet.dataset.pi = String(pi);
+    sheet.querySelector('.src').textContent = `${this.book.title}${ch.index >= 0 ? ` · ${this.positionLabel(pi)}` : ''}`;
+    sheet.querySelector('.bm-quote').textContent = clip(this.paras[pi] || '', 240);
+    sheet.querySelector('textarea').value = (exist && exist.note) || '';
+    this.root.appendChild(sheet);
+    sheet.addEventListener('click', (e) => {
+      if (e.target === sheet) { sheet.remove(); return; }
+      this.onClick(e);
+    });
+    sheet.querySelector('textarea').focus();
+  },
+
+  saveBookmark(btn) {
+    const sheet = btn.closest('.chapter-sheet');
+    if (!sheet) return;
+    const pi = Number(sheet.dataset.pi) || 0;
+    const key = this.keyOf();
+    const ch = this.chapterOf(pi);
+    const note = sheet.querySelector('textarea').value.slice(0, 500);
+    const b = this.book;
+    const full = this.paras[pi] || '';
+    bookmarks.add({
+      key, bookId: b.id, source: this.source,
+      title: b.title, ko: b.ko || '', pi, ch: ch.index, chTitle: ch.title || '',
+      text: full.length > 300 ? `${clip(full, 300)}…` : full, note,
+    });
+    if (note !== '') bookmarks.setNote(key, pi, note);
+    sheet.remove();
+    this.lastPi = pi;
+    this.markBookmarks();
+    this.paintBookmarkBtn();
+  },
+
+  deleteBookmark(btn) {
+    const sheet = btn.closest('.chapter-sheet');
+    if (!sheet) return;
+    const pi = Number(sheet.dataset.pi) || 0;
+    bookmarks.remove(this.keyOf(), pi);
+    sheet.remove();
+    this.markBookmarks();
+    this.paintBookmarkBtn();
+  },
+
+  /* 책을 닫을 때 자리를 바로 적어 둔다 */
+  saveNow() {
+    if (!this.book || !this.paras.length) return;
+    const pi = this.lastPi || 0;
+    const ch = this.chapterOf(pi);
+    this.savedPos = readpos.set(this.keyOf(), {
+      id: this.book.id, source: this.source, title: this.book.title, ko: this.book.ko || '',
+      pi, ch: ch.index, chTitle: ch.title || '', pct: this.lastPct || 0,
+    });
+  },
+
+  jumpPara(pi) {
+    if (!this.paras.length) return;
+    const target = Math.max(0, Math.min(this.paras.length - 1, Number(pi) || 0));
+    let guard = 0;
+    while (this.rendered <= target && this.rendered < this.paras.length && guard < 80) { this.renderNext(); guard += 1; }
+    this.markBookmarks();
+    const p = this.$text.querySelector(`p[data-pi="${target}"]`);
+    if (!p) return;
+    p.scrollIntoView({ block: 'start' });
+    this.lastPi = target;
+    this.paintBookmarkBtn();
+    this.saveNow();
   },
 
   saveWord() {
@@ -872,7 +1047,10 @@ export const reader = {
     }
     this.root.appendChild(sheet);
     sheet.querySelector('[data-act="closeChapters"]')?.focus();
-    sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
+    sheet.addEventListener('click', (e) => {
+      if (e.target === sheet) { sheet.remove(); return; }
+      this.onClick(e);
+    });
   },
 
   /* ── 키보드 낱말 이동 (roving tabindex) ──────────────────────────────────
@@ -1010,6 +1188,8 @@ export const reader = {
     if (fill) fill.style.transform = `scaleX(${pct / 100})`;
     if (num) num.textContent = t('reader.progress', { n: pct });
     this.lastPct = pct;
+    this.lastPi = pi;
+    this.paintBookmarkBtn();
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
       this.saveTimer = 0;
@@ -1018,17 +1198,63 @@ export const reader = {
         pct: Math.max(pct, prev?.pct || 0), para: pi,
         title: this.book.title, ko: this.book.ko || '', opened: true,
       });
+      /* 이어 읽기 — 장·문단을 따로 적어 두어 서재에서 '3장 · 12문단'을 보여 준다 */
+      const ch = this.chapterOf(pi);
+      this.savedPos = readpos.set(this.keyOf(), {
+        id: this.book.id, source: this.source, title: this.book.title, ko: this.book.ko || '',
+        pi, ch: ch.index, chTitle: ch.title || '', pct: Math.max(pct, prev?.pct || 0),
+      });
     }, 900);
   },
 
+  /* 이어 읽기 — 잠깐 뜨는 알림. 화면을 위로 올리지 않아도 지금 어디서 이어 읽는지 보인다. */
+  showResumeToast(pi) {
+    this.hideResumeToast();
+    const box = document.createElement('div');
+    box.className = 'rd-toast';
+    box.setAttribute('role', 'status');
+    const text = document.createElement('span');
+    text.className = 'rd-toast-text';
+    text.textContent = t('reader.resumeLine', { where: this.positionLabel(pi) });
+    const start = document.createElement('button');
+    start.type = 'button';
+    start.className = 'btn ghost small';
+    start.textContent = t('reader.startOver');
+    start.addEventListener('click', () => {
+      readpos.clear(this.keyOf());
+      this.savedPos = null;
+      this.hideResumeToast();
+      this.paintHead();
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    });
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'icon-btn';
+    close.setAttribute('aria-label', t('common.close'));
+    close.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    close.addEventListener('click', () => this.hideResumeToast());
+    box.append(text, start, close);
+    document.body.appendChild(box);
+    this._toast = box;
+    this._toastTimer = setTimeout(() => this.hideResumeToast(), 9000);
+  },
+
+  hideResumeToast() {
+    if (this._toastTimer) { clearTimeout(this._toastTimer); this._toastTimer = 0; }
+    if (this._toast) { this._toast.remove(); this._toast = null; }
+  },
+
   restore() {
-    const saved = progress.get(this.book.id);
+    const saved = this.savedPos || progress.get(this.book.id);
     if (!saved) { progress.set(this.book.id, { opened: true, pct: 0, title: this.book.title, ko: this.book.ko || '' }); return; }
-    if (saved.para > 0) {
+    const para = Number(saved.pi != null ? saved.pi : saved.para) || 0;
+    if (para > 0) {
       let guard = 0;
-      while (this.rendered <= saved.para && this.rendered < this.paras.length && guard < 60) { this.renderNext(); guard += 1; }
-      const p = this.$text.querySelector(`p[data-pi="${saved.para}"]`);
+      while (this.rendered <= para && this.rendered < this.paras.length && guard < 60) { this.renderNext(); guard += 1; }
+      const p = this.$text.querySelector(`p[data-pi="${para}"]`);
       if (p) p.scrollIntoView({ block: 'start' });
+      this.lastPi = para;
+      this.showResumeToast(para);
     }
     progress.set(this.book.id, { opened: true, title: this.book.title, ko: this.book.ko || '' });
   },

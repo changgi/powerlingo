@@ -4,6 +4,7 @@
    · 규칙 기반이라는 사실을 화면에 밝힌다(i18n panel.ruleBased). */
 
 import { GLOSS_RAW, GRAMMAR_RAW, PHRASE_RAW, PATTERNS, POS_LABEL, EN_POS } from './data-gloss.js';
+import { enGloss } from './data-en.js';
 
 const parseLines = (raw, four) => {
   const out = new Map();
@@ -158,6 +159,19 @@ export const localLookup = (word) => {
 };
 
 export const grammarOf = (base) => (base ? GRAMMAR.get(String(base).toLowerCase()) || null : null);
+
+/* 영어 화면용 짧은 영어 뜻 — 활용형(reads·went)도 원형으로 찾아 준다.
+   영어 화면의 4지선다가 한국어 뜻으로만 채워지던 문제를 여기서 푼다. */
+export const enGlossOf = (word) => {
+  for (const c of candidates(word)) {
+    const g = enGloss(c);
+    if (g) return g;
+  }
+  return '';
+};
+
+/* 표제어 후보를 밖에서도 쓸 수 있게 (단어장·퀴즈가 같은 규칙을 쓴다) */
+export const formsOf = candidates;
 
 /* 품사 이름 — 내장 약호와 영어 사전 표기를 모두 받는다 */
 export const posLabel = (pos, lang) => {

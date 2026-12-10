@@ -1,11 +1,13 @@
 /* player.js — LibriVox 낭독 플레이어 (화면 아래 고정 독)
-   장 단위 mp3(archive.org)를 그대로 재생한다. 속도 0.75×~1.5×, 15초 이동, 이전/다음 장.
-   들은 시간은 브라우저에만 누적한다. */
+   장 단위 mp3(archive.org)를 그대로 재생한다. 속도 0.75×·1×·1.25×·1.5×, 15초 이동, 이전/다음 장.
+   A–B 구간 반복으로 한 문장만 돌려 들으며 따라 말할 수 있다(섀도잉).
+   들은 시간과 속도는 브라우저에만 남는다. */
 
 import { t } from './i18n.js';
-import { listening, audioPos } from './store.js';
+import { listening, audioPos, settings } from './store.js';
 
-const RATES = [0.75, 0.9, 1, 1.15, 1.3, 1.5];
+const RATES = [0.75, 1, 1.25, 1.5];
+const rateLabel = (r) => `${r}×`;
 
 const clock = (s) => {
   const n = Math.max(0, Math.floor(Number(s) || 0));
@@ -17,12 +19,13 @@ const clock = (s) => {
 
 export const player = {
   audio: null, dock: null, book: null, index: 0, rate: 1, tick: 0,
+  loop: { a: null, b: null },
 
   ensure() {
     if (this.audio) return;
     this.audio = new Audio();
     this.audio.preload = 'none';
-    this.audio.addEventListener('timeupdate', () => { this.paint(); this.savePos(); });
+    this.audio.addEventListener('timeupdate', () => { this.applyLoop(); this.paint(); this.savePos(); });
     this.audio.addEventListener('loadedmetadata', () => {
       if (this.restoreAt > 0) {
         const d = this.audio.duration;
@@ -51,6 +54,9 @@ export const player = {
   open(book) {
     this.ensure();
     this.book = book;
+    this.rate = Number(settings.get().audioRate) || 1;
+    if (!RATES.includes(this.rate)) this.rate = 1;
+    this.loop = { a: null, b: null };
     const pos = audioPos.get(this.keyOf(book));
     const chars = (book.chapters || []).length;
     this.index = pos && pos.i >= 0 && pos.i < chars ? pos.i : 0;
@@ -108,7 +114,7 @@ export const player = {
           <label class="dock-speed">
             <span class="sr-only">${t('audio.speed')}</span>
             <select data-p="rate" aria-label="${t('audio.speed')}">
-              ${RATES.map(r => `<option value="${r}"${r === 1 ? ' selected' : ''}>${r}×</option>`).join('')}
+              ${RATES.map(r => `<option value="${r}"${r === 1 ? ' selected' : ''}>${rateLabel(r)}</option>`).join('')}
             </select>
           </label>
           <button type="button" class="icon-btn" data-p="close" aria-label="${t('audio.close')}">
@@ -120,6 +126,14 @@ export const player = {
           <input type="range" min="0" max="1000" value="0" step="1" data-p="seek" aria-label="${t('audio.nowPlaying')}">
           <button type="button" class="mini" data-p="fwd" aria-label="${t('audio.forward')}">+15</button>
         </div>
+        <div class="dock-loop">
+          <span class="dock-loop-k">${t('audio.loop')}</span>
+          <button type="button" class="mini" data-p="setA" aria-label="${t('audio.setA')}" aria-pressed="false">A</button>
+          <button type="button" class="mini" data-p="setB" aria-label="${t('audio.setB')}" aria-pressed="false">B</button>
+          <span class="dock-time ab-time"><span class="ab-a">—</span> <span aria-hidden="true">~</span> <span class="ab-b">—</span></span>
+          <button type="button" class="mini" data-p="clearAB" aria-label="${t('audio.loopClear')}" disabled>✕</button>
+          <span class="dock-ab-state" role="status"></span>
+        </div>
         <p class="dock-error" role="status"></p>
       </div>`;
     d.addEventListener('click', (e) => this.onClick(e));
@@ -127,7 +141,11 @@ export const player = {
     d.querySelector('[data-p="rate"]').addEventListener('change', (e) => {
       this.rate = Number(e.target.value) || 1;
       this.audio.playbackRate = this.rate;
+      settings.set({ audioRate: this.rate });
+      this.paint();
     });
+    const sel = d.querySelector('[data-p="rate"]');
+    if (sel) { sel.value = String(this.rate); this.audio.playbackRate = this.rate; }
     document.body.appendChild(d);
     document.body.classList.add('dock-open');
     this.dock = d;
@@ -147,7 +165,38 @@ export const player = {
     if (p === 'next') return this.next();
     if (p === 'back') { this.audio.currentTime = Math.max(0, this.audio.currentTime - 15); return; }
     if (p === 'fwd') { this.audio.currentTime = Math.min(this.audio.duration || 0, this.audio.currentTime + 15); return; }
+    if (p === 'setA') return this.setLoop('a');
+    if (p === 'setB') return this.setLoop('b');
+    if (p === 'clearAB') { this.loop = { a: null, b: null }; this.paint(); return; }
     if (p === 'close') return this.close();
+  },
+
+  /* ── A–B 구간 반복 ─────────────────────────────────────────────────────
+     A 를 누른 자리에서 B 를 누른 자리까지만 되감아 재생한다. 한 문장을 반복해
+     따라 말하는 섀도잉에 쓴다. B 를 먼저 누르면 A 는 5초 앞(없으면 처음)으로 잡는다. */
+  setLoop(which) {
+    const cur = this.audio ? (this.audio.currentTime || 0) : 0;
+    if (which === 'a') {
+      this.loop.a = cur;
+      if (this.loop.b != null && this.loop.b <= cur + 0.3) this.loop.b = null;
+    } else {
+      this.loop.b = cur;
+      if (this.loop.a == null) this.loop.a = Math.max(0, cur - 5);
+      if (this.loop.b <= this.loop.a + 0.3) {
+        this.loop.b = null;
+        this.loopMsg = t('audio.loopOrder');
+        setTimeout(() => { this.loopMsg = ''; this.paint(); }, 3200);
+      }
+    }
+    this.paint();
+  },
+
+  applyLoop() {
+    const { a, b } = this.loop;
+    if (a == null || b == null || !this.audio) return;
+    if (b > a && this.audio.currentTime >= b - 0.06) {
+      this.audio.currentTime = a;
+    }
   },
 
   /* 독의 실제 높이를 CSS 변수로 알려 준다 — 휴대폰에서 열린 패널이 독 위에 놓이도록 */
@@ -163,6 +212,7 @@ export const player = {
     const list = this.chapters();
     if (!list.length) return;
     if (this.audio && this.audio.src) this.savePos();
+    this.loop = { a: null, b: null };
     this.index = Math.max(0, Math.min(list.length - 1, i));
     if (!this.restoreAt) this.restoreAt = 0;
     const ch = list[this.index];
@@ -223,5 +273,18 @@ export const player = {
     }
     const err = q('.dock-error');
     if (err && this.audio.src && !err.textContent) err.textContent = '';
+    const { a, b } = this.loop;
+    if (q('.ab-a')) q('.ab-a').textContent = a == null ? '—' : clock(a);
+    if (q('.ab-b')) q('.ab-b').textContent = b == null ? '—' : clock(b);
+    const ba = q('[data-p="setA"]');
+    const bb = q('[data-p="setB"]');
+    if (ba) ba.setAttribute('aria-pressed', String(a != null));
+    if (bb) bb.setAttribute('aria-pressed', String(b != null));
+    const clr = q('[data-p="clearAB"]');
+    if (clr) clr.disabled = a == null && b == null;
+    const st = q('.dock-ab-state');
+    if (st) st.textContent = this.loopMsg || (a != null && b != null ? t('audio.loopOn') : '');
+    const sel = q('[data-p="rate"]');
+    if (sel && document.activeElement !== sel) sel.value = String(this.rate);
   },
 };

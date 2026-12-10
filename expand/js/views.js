@@ -5,7 +5,7 @@ import * as api from './api.js';
 import { BOOKS, LEVELS, THEMES, coverOf, gutUrl, seUrl, parseClock } from './data-books.js';
 import { seMeta } from './data-se.js';
 import { player } from './player.js';
-import { words as wordStore, progress, listening, days, exportWords, download, audioPos } from './store.js';
+import { words as wordStore, progress, listening, days, exportWords, download, audioPos, readpos, bookmarks, srs } from './store.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -136,6 +136,44 @@ function resultCard(r) {
   return card;
 }
 
+/* ── 이어 읽기 목록 ─────────────────────────────────────────────────────
+   readpos(장·문단까지 적은 새 기록)를 먼저 쓰고, 그 전에 읽던 책은 progress 로 메운다. */
+const continueList = (n = 3) => {
+  const out = [];
+  const seen = new Set();
+  for (const r of readpos.recent(n * 2)) {
+    const key = r.source === 'wiki' ? `w:${r.id}` : `g:${r.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      key, id: r.id, source: r.source || 'gutenberg', title: r.title || `#${r.id}`, ko: r.ko || '',
+      pi: r.pi || 0, ch: typeof r.ch === 'number' ? r.ch : -1, chTitle: r.chTitle || '',
+      pct: r.pct || 0, at: r.at || 0,
+    });
+  }
+  for (const p of progress.recent(n * 2)) {
+    const key = `g:${p.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const b = BOOKS.find(x => Number(x.id) === Number(p.id));
+    out.push({
+      key, id: p.id, source: 'gutenberg', title: p.title || (b && b.title) || `#${p.id}`, ko: p.ko || (b && b.ko) || '',
+      pi: p.para || 0, ch: -1, chTitle: '', pct: p.pct || 0, at: p.at || 0,
+    });
+  }
+  return out.sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, n);
+};
+
+const continueHref = (c) => (c.source === 'wiki'
+  ? `#/read?wiki=${encodeURIComponent(c.id)}&para=${c.pi || 0}`
+  : `#/read?id=${c.id}&para=${c.pi || 0}`);
+
+const positionText = (c) => {
+  if (c.ch >= 0) return t('hub.atChapter', { ch: c.ch + 1, p: (c.pi || 0) + 1 });
+  if (c.pi) return t('hub.atPara', { p: c.pi + 1 });
+  return t('hub.atStart');
+};
+
 /* ── 서재(홈) ─────────────────────────────────────────────────────────── */
 export function renderHub(root) {
   root.innerHTML = '';
@@ -169,8 +207,8 @@ export function renderHub(root) {
     <div class="stat"><span class="stat-k">${t('hub.statStreak')}</span><strong class="stat-v">${streak}<small>${lang() === 'en' ? (streak === 1 ? 'day' : 'days') : t('hub.day')}</small></strong></div>`;
   wrap.appendChild(stats);
 
-  // 이어 읽기
-  const cont = progress.recent(3);
+  // 이어 읽기 — 문단까지 기억해 '3장 · 12문단부터'를 보여 준다
+  const cont = continueList(3);
   const contSection = el('section', 'continue');
   contSection.appendChild(el('h2', null, t('hub.continue')));
   if (!cont.length) {
@@ -178,12 +216,12 @@ export function renderHub(root) {
   } else {
     const row = el('div', 'continue-row');
     for (const c of cont) {
-      const b = BOOKS.find(x => Number(x.id) === Number(c.id)) || { id: c.id, title: c.title || `#${c.id}`, ko: c.ko || '', author: '' };
       const card = el('a', 'cont-card');
-      card.href = `#/read?id=${b.id}`;
+      card.href = continueHref(c);
       const pct = Math.max(0, Math.min(100, c.pct || 0));
-      card.innerHTML = `<span class="cont-title"></span><span class="cont-bar"><i style="transform:scaleX(${pct / 100})"></i></span><span class="cont-pct">${t('reader.progress', { n: pct })}</span>`;
-      card.querySelector('.cont-title').textContent = bookName(b);
+      card.innerHTML = `<span class="cont-title"></span><span class="cont-where"></span><span class="cont-bar"><i style="transform:scaleX(${pct / 100})"></i></span><span class="cont-pct">${t('reader.progress', { n: pct })}</span>`;
+      card.querySelector('.cont-title').textContent = c.ko && lang() === 'ko' ? c.ko : c.title;
+      card.querySelector('.cont-where').textContent = positionText(c);
       row.appendChild(card);
     }
     contSection.appendChild(row);
@@ -602,6 +640,24 @@ async function wikiCard(title, snippet) {
 }
 
 /* ── 단어장 ───────────────────────────────────────────────────────────── */
+const SRS_FILTERS = ['all', 'today', 'new', 'mastered'];
+
+const srsState = (key) => {
+  if (srs.isMastered(key)) return 'mastered';
+  if (srs.isNew(key)) return 'new';
+  if (srs.isDueToday(key)) return 'due';
+  return 'later';
+};
+
+const stateBadge = (key, w) => {
+  const st = srsState(key);
+  const label = st === 'mastered' ? t('words.stateMastered')
+    : st === 'new' ? t('words.stateNew')
+      : st === 'due' ? t('words.stateDue')
+        : t('words.stateLater', { n: Math.max(1, srs.daysLeft(key) || 1) });
+  return el('span', `srs-badge st-${st}`, label);
+};
+
 export function renderWords(root) {
   root.innerHTML = '';
   const wrap = el('div', 'view words');
@@ -622,13 +678,16 @@ export function renderWords(root) {
     card.href = '#/review';
     const quiz = el('a', 'btn ghost small', t('words.quiz'));
     quiz.href = '#/review?mode=quiz';
-    rev.append(card, quiz);
+    const listen = el('a', 'btn ghost small', t('words.listen'));
+    listen.href = '#/review?mode=dictation';
+    rev.append(card, quiz, listen);
   }
   bar.append(count, search, rev);
   const exp = el('div', 'export');
   exp.appendChild(el('span', 'muted', t('words.export')));
-  for (const kind of ['txt', 'md', 'json']) {
-    const b = el('button', 'btn ghost small', t(`words.export${kind === 'md' ? 'Md' : kind === 'txt' ? 'Txt' : 'Json'}`));
+  for (const kind of ['txt', 'md', 'json', 'tsv', 'csv']) {
+    const key = kind === 'md' ? 'Md' : kind === 'txt' ? 'Txt' : kind === 'json' ? 'Json' : kind.toUpperCase();
+    const b = el('button', 'btn ghost small', t(`words.export${key}`));
     b.type = 'button';
     b.dataset.export = kind;
     if (!all.length) b.disabled = true;
@@ -637,18 +696,56 @@ export function renderWords(root) {
   bar.append(exp);
   wrap.appendChild(bar);
 
+  /* 범위 필터 — 오늘 복습할 것만, 새 낱말만, 익힌 것만 */
+  const filters = el('div', 'filters srs-filters');
+  const chips = el('div', 'chips');
+  chips.setAttribute('role', 'group');
+  chips.setAttribute('aria-label', t('words.filterLabel'));
+  filters.appendChild(chips);
+  wrap.appendChild(filters);
+  let filter = 'all';
+
   wrap.appendChild(el('h2', null, t('words.saved')));
   const list = el('div', 'word-list');
   wrap.appendChild(list);
 
+  const paintChips = () => {
+    const keys = wordStore.all().map(x => x.k);
+    const c = srs.counts(keys);
+    const rows = [
+      ['all', t('words.filterAll'), c.all],
+      ['today', t('words.filterToday'), c.today],
+      ['new', t('words.filterNew'), c.fresh],
+      ['mastered', t('words.filterMastered'), c.mastered],
+    ];
+    chips.innerHTML = '';
+    for (const [id, label, n] of rows) {
+      const b = el('button', 'chip', `${label} ${n}`);
+      b.type = 'button';
+      b.dataset.filter = id;
+      b.setAttribute('aria-pressed', String(filter === id));
+      b.addEventListener('click', () => { filter = id; paintChips(); paint(); });
+      chips.appendChild(b);
+    }
+  };
+
+  const keepFilter = (key) => {
+    if (filter === 'all') return true;
+    if (filter === 'today') return !srs.isMastered(key) && (srs.isNew(key) || srs.isDueToday(key));
+    if (filter === 'new') return srs.isNew(key);
+    if (filter === 'mastered') return srs.isMastered(key);
+    return true;
+  };
+
   const paint = () => {
     const q = search.value.trim().toLowerCase();
-    const rows = wordStore.all().filter(x => !q || x.w.toLowerCase().includes(q) || (x.gloss || '').toLowerCase().includes(q));
+    const rows = wordStore.all().filter(x => keepFilter(x.k))
+      .filter(x => !q || x.w.toLowerCase().includes(q) || (x.gloss || '').toLowerCase().includes(q) || (x.note || '').toLowerCase().includes(q));
     list.innerHTML = '';
     count.textContent = t('words.count', { n: rows.length });
     exp.querySelectorAll('[data-export]').forEach(b => { b.disabled = !rows.length; });
     if (!rows.length) {
-      list.appendChild(el('p', 'muted empty-line', t('words.empty')));
+      list.appendChild(el('p', 'muted empty-line', filter === 'all' ? t('words.empty') : t('words.emptyFilter')));
       return;
     }
     for (const x of rows) {
@@ -658,8 +755,10 @@ export function renderWords(root) {
       h.appendChild(el('strong', null, x.w));
       if (x.pos) h.appendChild(el('span', 'tag', x.pos));
       if (x.gloss) h.appendChild(el('span', 'gloss', ` — ${x.gloss}`));
+      h.appendChild(stateBadge(x.k, x));
       main.appendChild(h);
       if (x.sentence) main.appendChild(el('p', 'quote small', `“${x.sentence}”`));
+      if (x.note) main.appendChild(el('p', 'word-note', x.note));
       const meta = [x.book, x.loc, x.at ? new Date(x.at).toLocaleDateString(lang() === 'ko' ? 'ko-KR' : 'en-US') : ''].filter(Boolean).join(' · ');
       if (meta) main.appendChild(el('p', 'src', `${t('words.from')}: ${meta}`));
       row.appendChild(main);
@@ -680,6 +779,7 @@ export function renderWords(root) {
       list.appendChild(row);
     }
   };
+  paintChips();
   paint();
 
   search.addEventListener('input', paint);
@@ -690,7 +790,7 @@ export function renderWords(root) {
       if (!rows.length) return;
       const out = exportWords(rows, lang());
       const kind = ex.dataset.export;
-      const mime = kind === 'json' ? 'application/json' : kind === 'md' ? 'text/markdown' : 'text/plain';
+      const mime = kind === 'json' ? 'application/json' : kind === 'md' ? 'text/markdown' : kind === 'csv' ? 'text/csv' : 'text/plain';
       download(out[kind], `${out.name}.${kind}`, mime);
       return;
     }
@@ -704,10 +804,86 @@ export function renderWords(root) {
       return;
     }
     const del = e.target.closest('[data-del]');
-    if (del) { wordStore.remove(del.dataset.del); paint(); }
+    if (del) { wordStore.remove(del.dataset.del); paintChips(); paint(); }
   });
 
+  /* 문단 표시(책갈피) — 리더에서 달아 둔 메모를 여기서 모아 본다 */
+  wrap.appendChild(markSection());
+
   root.appendChild(wrap);
+}
+
+/* 문단 표시 목록 — 책 이름·장·문단, 본문 한 줄, 메모(고쳐 쓸 수 있다) */
+function markSection() {
+  const sec = el('section', 'marks');
+  sec.appendChild(el('h2', null, t('words.marks')));
+  const items = bookmarks.recent(60);
+  if (!items.length) {
+    sec.appendChild(el('p', 'muted', t('words.marksEmpty')));
+    return sec;
+  }
+  sec.appendChild(el('p', 'muted', t('words.marksLede', { n: items.length })));
+  const list = el('div', 'mark-list');
+  for (const m of items) {
+    const row = el('article', 'mark-row');
+    const top = el('div', 'mark-top');
+    const jump = el('a', 'mark-jump');
+    jump.href = m.source === 'wiki'
+      ? `#/read?wiki=${encodeURIComponent(m.bookId)}&para=${m.pi || 0}`
+      : `#/read?id=${m.bookId}&para=${m.pi || 0}`;
+    jump.textContent = `${m.ko && lang() === 'ko' ? m.ko : m.title} · ${m.ch >= 0
+      ? t('hub.atChapter', { ch: (m.ch || 0) + 1, p: (m.pi || 0) + 1 })
+      : t('hub.atPara', { p: (m.pi || 0) + 1 })}`;
+    top.appendChild(jump);
+    const del = el('button', 'icon-btn');
+    del.type = 'button';
+    del.dataset.mark = m.id;
+    del.setAttribute('aria-label', t('words.markDelete'));
+    del.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12"/></svg>';
+    top.appendChild(del);
+    row.appendChild(top);
+    if (m.text) row.appendChild(el('p', 'quote small', `“${m.text}”`));
+    const note = el('textarea', 'mark-note');
+    note.rows = 2;
+    note.maxLength = 500;
+    note.value = m.note || '';
+    note.placeholder = t('words.markNote');
+    note.setAttribute('aria-label', t('words.markNote'));
+    row.appendChild(note);
+    const foot = el('div', 'mark-foot');
+    const save = el('button', 'btn ghost small', t('common.save'));
+    save.type = 'button';
+    save.dataset.saveMark = m.id;
+    const state = el('span', 'muted mark-state');
+    foot.append(save, state);
+    row.appendChild(foot);
+    row.dataset.book = String(m.key);
+    row.dataset.pi = String(m.pi);
+    list.appendChild(row);
+  }
+  sec.appendChild(list);
+  sec.addEventListener('click', (e) => {
+    const del = e.target.closest('[data-mark]');
+    if (del) {
+      const row = del.closest('.mark-row');
+      bookmarks.remove(row.dataset.book, Number(row.dataset.pi));
+      row.remove();
+      if (!list.children.length) {
+        list.remove();
+        sec.appendChild(el('p', 'muted', t('words.marksEmpty')));
+      }
+      return;
+    }
+    const save = e.target.closest('[data-saveMark]');
+    if (save) {
+      const row = save.closest('.mark-row');
+      const note = row.querySelector('.mark-note').value;
+      bookmarks.setNote(row.dataset.book, Number(row.dataset.pi), note);
+      const st = row.querySelector('.mark-state');
+      if (st) { st.textContent = t('words.markSaved'); setTimeout(() => { if (st.isConnected) st.textContent = ''; }, 1800); }
+    }
+  });
+  return sec;
 }
 
 export { bookName, cover, minutesText };

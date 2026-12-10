@@ -38,7 +38,9 @@ const parseHash = () => {
   const raw = location.hash.replace(/^#\/?/, '');
   if (!raw || raw === 'catalog') return { name: 'hub', params: new URLSearchParams(), anchor: raw };
   const [path, qs = ''] = raw.split('?');
-  const name = path.replace(/\/$/, '') || 'hub';
+  const rawName = path.replace(/\/$/, '') || 'hub';
+  /* #/vocab 은 단어장(#/words)의 다른 이름 — 밖에서 건 링크도 열리게 둔다 */
+  const name = rawName === 'vocab' ? 'words' : rawName;
   return { name: ROUTES[name] ? name : 'hub', params: new URLSearchParams(qs), anchor: '' };
 };
 

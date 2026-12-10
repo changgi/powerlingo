@@ -699,3 +699,108 @@ html.rd-night .se-cover { box-shadow: none; background: var(--line-2); }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ── 이어 읽기 · 문단 표시 · 범위 필터 (3차) ───────────────────────────── */
+.cont-where { display: block; font-size: 12.5px; color: var(--accent-ink); font-weight: 600; margin: -4px 0 8px; }
+
+.resume-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 8px 0 2px; padding: 10px 12px;
+  background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: 12px;
+}
+.resume-text { font-size: 13.5px; color: var(--accent-ink); font-weight: 600; }
+
+/* 표시한 문단 — 본문에서 옅은 종이색으로 남는다 */
+.prose .para.bm { background: var(--hl); border-radius: 6px; box-shadow: 0 0 0 6px var(--hl); }
+
+/* 오디오 독 — A–B 구간 반복 줄 */
+.dock-loop {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 6px;
+  flex-wrap: wrap; padding-top: 2px;
+}
+.dock-loop-k { font-size: 11px; letter-spacing: .06em; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+.ab-time { font-size: 12px; }
+.dock-ab-state { font-size: 11.5px; color: var(--accent-ink); font-weight: 650; }
+.mini[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mini[disabled] { opacity: .45; pointer-events: none; }
+
+/* 범위 필터 · SRS 배지 */
+.srs-filters { margin-top: 2px; }
+.srs-badge {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 650; vertical-align: 1px;
+  background: var(--soft); color: var(--muted); border: 1px solid var(--line);
+}
+.srs-badge.st-new { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; }
+.srs-badge.st-due { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.srs-badge.st-mastered { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.word-note { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); }
+
+/* 문단 표시 목록 */
+.marks { display: flex; flex-direction: column; gap: 10px; }
+.mark-list { display: flex; flex-direction: column; gap: 10px; }
+.mark-row {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card);
+}
+.mark-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.mark-jump {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px;
+  font-size: 14.5px; font-weight: 650; color: var(--ink); text-decoration: none;
+}
+.mark-jump:hover { color: var(--accent-ink); text-decoration: underline; }
+.mark-note {
+  width: 100%; min-height: 44px; padding: 10px 12px; resize: vertical;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink);
+  font-size: 14px; line-height: 1.5;
+}
+.mark-foot { display: flex; align-items: center; gap: 10px; }
+.mark-state { font-size: 12.5px; }
+
+/* 받아쓰기 */
+.dictation-play { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dictation-form { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.dictation-input {
+  flex: 1 1 240px; min-width: 0; min-height: 52px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink);
+  font-size: 16px; font-family: var(--serif);
+}
+.dictation-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dictation-answer { display: flex; flex-direction: column; gap: 6px; }
+.lang-tag { margin-left: 8px; background: var(--soft); color: var(--muted); }
+
+/* 책갈피 시트 */
+.sheet-body { padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.bm-quote { font-size: 14px; max-height: 132px; overflow: hidden; }
+.bm-note { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.bm-note textarea {
+  width: 100%; min-height: 76px; padding: 10px 12px; resize: vertical;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink);
+  font-size: 14.5px; line-height: 1.5; font-weight: 400;
+}
+.bm-hint { margin: 0; font-size: 12.5px; }
+.bm-foot { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 860px) {
+  .resume-note { padding: 8px 10px; }
+  .resume-note .btn { flex: 1 1 auto; }
+  .mark-row { padding: 12px; }
+  .dictation-input { flex-basis: 100%; }
+  .dictation-form .btn { width: 100%; }
+}
+
+/* 이어 읽기 알림 — 리더로 돌아왔을 때 잠깐 뜬다 */
+.rd-toast {
+  position: fixed; left: 16px; bottom: calc(16px + var(--dock-h));
+  z-index: 58; display: flex; align-items: center; gap: 8px;
+  max-width: min(460px, calc(100vw - 32px)); padding: 8px 8px 8px 14px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.rd-toast-text { font-size: 13.5px; line-height: 1.45; color: var(--ink); }
+.rd-toast .btn { flex: 0 0 auto; }
+@media (max-width: 860px) {
+  .rd-toast { left: 12px; right: 12px; bottom: calc(12px + var(--dock-h)); max-width: none; padding: 6px 6px 6px 12px; }
+  .rd-toast-text { font-size: 12.5px; }
+}
