@@ -102,7 +102,8 @@ export const reader = {
     this.paintBar();
     this.renderNext(true);
     this.restore();
-    const chParam = Number(params.get('ch'));
+    const chRaw = params.get('ch');
+    const chParam = chRaw === null || chRaw === '' ? NaN : Number(chRaw);
     if (Number.isFinite(chParam) && chParam >= 0) setTimeout(() => this.jumpToChapter(chParam), 80);
     this._onChapter = (e) => {
       if (!this.follow || !this.book || !player.book) return;
