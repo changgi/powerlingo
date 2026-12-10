@@ -275,13 +275,16 @@ export const reader = {
   parse(text) {
     const clean = String(text || '').replace(/\r\n?/g, '\n');
     const blocks = clean
-      .replace(/_([^_\n]{1,240})_/g, '$1')          // Gutenberg 의 _기울임_ 표기 제거
-      .split(/\n{2,}/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      .split(/\n{2,}/)
+      .map(b => b.replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .map(b => b.replace(/_/g, ''))                    // Gutenberg 의 _기울임_ 표기(밑줄) 제거 — 본문에 밑줄 문자는 쓰이지 않는다
+      .filter(Boolean);
     const paras = [];
     for (const b of blocks) {
       if (b.length < 2) continue;
       if (/^[*=~_\-—\s]{3,}$/.test(b)) continue;                 // 장식용 구분선
-      if (/^\[[^\]]{0,40}\]$/.test(b)) continue;                  // [Illustration] 같은 표지 표시
+      if (/^\[illustration\b[^\]]{0,60}\]?:?$/i.test(b) || /^\[[^\]]{0,40}\]$/.test(b)) continue;   // [Illustration] 같은 표지 표시
       // 목차가 한 문단으로 뭉친 덩어리(CHAPTER I. … CHAPTER II. …)는 본문에서 뺀다 — 목차는 따로 보여 준다
       if (b.length > 400 && (b.match(/\b(chapter|book|part|canto|act|scene|stave)\s+([ivxlcdm]+|\d+)\b/gi) || []).length >= 3) continue;
       if (/^(produced by|updated editions will|end of (the|this) project gutenberg)/i.test(b)) continue;
