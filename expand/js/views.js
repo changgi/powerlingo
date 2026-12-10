@@ -1,0 +1,667 @@
+/* views.js — 서재(홈)·원서 찾기·오디오북·쉬운 위키·단어장 화면 */
+
+import { t, lang } from './i18n.js';
+import * as api from './api.js';
+import { BOOKS, LEVELS, THEMES, coverOf, gutUrl, seUrl, parseClock } from './data-books.js';
+import { player } from './player.js';
+import { words as wordStore, progress, listening, days, exportWords, download } from './store.js';
+
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+};
+
+const NATIVE_NAMES = { ko: '한국어', en: 'English' };
+
+const bookName = (b) => (lang() === 'ko' && b.ko ? b.ko : b.title);
+
+const toneOf = (str) => {
+  let h = 0;
+  for (let i = 0; i < String(str).length; i += 1) h = (h * 31 + String(str).charCodeAt(i)) % 997;
+  return h % 6;
+};
+
+const cover = (b) => {
+  const img = el('img', 'cover');
+  img.src = coverOf(b.id);
+  img.alt = '';
+  img.width = 240;
+  img.height = 360;
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.addEventListener('error', () => { img.classList.add('missing'); img.removeAttribute('src'); });
+  return img;
+};
+
+const levelBadge = (lv) => {
+  if (!lv) return null;
+  const s = el('span', `badge lv-${lv}`, t(`level.${lv}`));
+  return s;
+};
+
+const minutesText = (min) => {
+  if (!min) return '';
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? `${h}${t('common.hours')} ${m}${t('common.min')}` : `${m}${t('common.min')}`;
+};
+
+/* ── 공통: 책 카드 ──────────────────────────────────────────────────────── */
+function bookCard(b, opts = {}) {
+  const card = el('article', 'book');
+  const link = el('a', 'book-cover');
+  link.href = `#/read?id=${b.id}`;
+  link.setAttribute('aria-label', `${bookName(b)} ${t('common.read')}`);
+  link.appendChild(cover(b));
+  const badge = levelBadge(b.level);
+  if (badge) link.appendChild(badge);
+  card.appendChild(link);
+
+  const body = el('div', 'book-body');
+  const h3 = el('h3', 'book-title');
+  h3.textContent = bookName(b);
+  body.appendChild(h3);
+  const sub = el('span', 'book-sub');
+  sub.textContent = [b.author, lang() === 'ko' ? b.title : ''].filter(Boolean).join(' · ');
+  body.appendChild(sub);
+  if (b.note) body.appendChild(el('p', 'book-note', b.note[lang()] || b.note.ko));
+  if (opts.meta) body.appendChild(el('span', 'book-meta', opts.meta));
+
+  const acts = el('div', 'book-acts');
+  const read = el('a', 'btn small', t('common.read'));
+  read.href = `#/read?id=${b.id}`;
+  acts.appendChild(read);
+  if (b.lv) {
+    const listen = el('button', 'btn ghost small');
+    listen.type = 'button';
+    listen.dataset.play = String(b.lv);
+    listen.dataset.title = b.title;
+    listen.dataset.gid = String(b.id);
+    listen.textContent = t('common.listen');
+    acts.appendChild(listen);
+  }
+  if (b.se) {
+    const se = el('a', 'link-small');
+    se.href = seUrl(b.se);
+    se.target = '_blank';
+    se.rel = 'noopener';
+    se.textContent = 'Standard Ebooks';
+    acts.appendChild(se);
+  }
+  body.appendChild(acts);
+  card.appendChild(body);
+  return card;
+}
+
+/* 결과 카드 (Gutenberg 검색 결과 — 레벨 정보 없음) */
+function resultCard(r) {
+  const card = el('article', 'book result');
+  const link = el('a', 'book-cover typo-cover');
+  link.href = `#/read?id=${r.id}`;
+  link.dataset.tone = String(toneOf(r.title));
+  link.innerHTML = `<span class="typo-title"></span><span class="typo-author"></span>`;
+  link.querySelector('.typo-title').textContent = r.title;
+  link.querySelector('.typo-author').textContent = (r.authors || []).join(', ') || 'Project Gutenberg';
+  card.appendChild(link);
+
+  const body = el('div', 'book-body');
+  body.appendChild(el('h3', 'book-title', r.title));
+  body.appendChild(el('span', 'book-sub', (r.authors || []).join(', ') || '—'));
+  const meta = [r.downloads ? `${Number(r.downloads).toLocaleString(lang() === 'ko' ? 'ko-KR' : 'en-US')} ↓` : '', r.subjects?.[0] || ''].filter(Boolean).join(' · ');
+  if (meta) body.appendChild(el('span', 'book-meta', meta));
+  const acts = el('div', 'book-acts');
+  const read = el('a', 'btn small', t('find.readNow'));
+  read.href = `#/read?id=${r.id}`;
+  acts.appendChild(read);
+  const ext = el('a', 'link-small', 'Gutenberg');
+  ext.href = gutUrl(r.id);
+  ext.target = '_blank';
+  ext.rel = 'noopener';
+  acts.appendChild(ext);
+  body.appendChild(acts);
+  card.appendChild(body);
+  return card;
+}
+
+/* ── 서재(홈) ─────────────────────────────────────────────────────────── */
+export function renderHub(root) {
+  root.innerHTML = '';
+  const wrap = el('div', 'view hub');
+
+  const hero = el('section', 'hero');
+  hero.innerHTML = `
+    <p class="kicker">${t('app.kicker')}</p>
+    <h1>${t('hub.title')}</h1>
+    <p class="lede">${t('hub.lede')}</p>`;
+  const cta = el('div', 'hero-cta');
+  const start = el('a', 'btn primary', t('hub.start'));
+  start.href = '#/read?id=11';
+  const find = el('a', 'btn ghost', t('nav.find'));
+  find.href = '#/find';
+  cta.append(start, find);
+  hero.appendChild(cta);
+  wrap.appendChild(hero);
+
+  // 내 기록
+  const stats = el('section', 'stats');
+  stats.setAttribute('aria-label', t('hub.stats'));
+  const wordCount = wordStore.all().length;
+  const readCount = Object.values(progress.all()).filter(v => v.pct > 0 || v.opened).length;
+  const listenMin = Math.round(listening.get() / 60);
+  const streak = days.streak();
+  stats.innerHTML = `
+    <div class="stat"><span class="stat-k">${t('hub.statWords')}</span><strong class="stat-v">${wordCount}</strong></div>
+    <div class="stat"><span class="stat-k">${t('hub.statRead')}</span><strong class="stat-v">${readCount}</strong></div>
+    <div class="stat"><span class="stat-k">${t('hub.statListen')}</span><strong class="stat-v">${listenMin}<small>${t('common.min')}</small></strong></div>
+    <div class="stat"><span class="stat-k">${t('hub.statStreak')}</span><strong class="stat-v">${streak}<small>${lang() === 'en' ? (streak === 1 ? 'day' : 'days') : t('hub.day')}</small></strong></div>`;
+  wrap.appendChild(stats);
+
+  // 이어 읽기
+  const cont = progress.recent(3);
+  const contSection = el('section', 'continue');
+  contSection.appendChild(el('h2', null, t('hub.continue')));
+  if (!cont.length) {
+    contSection.appendChild(el('p', 'muted', t('hub.continueEmpty')));
+  } else {
+    const row = el('div', 'continue-row');
+    for (const c of cont) {
+      const b = BOOKS.find(x => Number(x.id) === Number(c.id)) || { id: c.id, title: c.title || `#${c.id}`, ko: c.ko || '', author: '' };
+      const card = el('a', 'cont-card');
+      card.href = `#/read?id=${b.id}`;
+      const pct = Math.max(0, Math.min(100, c.pct || 0));
+      card.innerHTML = `<span class="cont-title"></span><span class="cont-bar"><i style="transform:scaleX(${pct / 100})"></i></span><span class="cont-pct">${t('reader.progress', { n: pct })}</span>`;
+      card.querySelector('.cont-title').textContent = bookName(b);
+      row.appendChild(card);
+    }
+    contSection.appendChild(row);
+  }
+  wrap.appendChild(contSection);
+
+  // 다섯 서재
+  const src = el('section', 'sources');
+  src.appendChild(el('h2', null, t('hub.sources')));
+  const grid = el('div', 'source-grid');
+  const cards = [
+    { key: 'gutenberg', href: '#/find', mark: 'G' },
+    { key: 'se', href: '#/find?se=1', mark: 'SE' },
+    { key: 'librivox', href: '#/audio', mark: 'LV' },
+    { key: 'wiki', href: '#/wiki', mark: 'W' },
+    { key: 'catalog', href: '#catalog', mark: '37' },
+  ];
+  for (const c of cards) {
+    const a = el('a', `source s-${c.key}`);
+    a.href = c.href;
+    a.innerHTML = `<span class="src-mark" aria-hidden="true">${c.mark}</span>
+      <strong class="src-name">${t(`src.${c.key}.name`)}</strong>
+      <span class="src-desc">${t(`src.${c.key}.desc`)}</span>
+      <span class="src-go">${t(`src.${c.key}.action`)} →</span>`;
+    grid.appendChild(a);
+  }
+  src.appendChild(grid);
+  wrap.appendChild(src);
+
+  // 카탈로그
+  const cat = el('section', 'catalog');
+  cat.id = 'catalog';
+  cat.appendChild(el('h2', null, t('hub.catalog')));
+  cat.appendChild(el('p', 'muted', t('hub.catalogLede')));
+
+  const filters = el('div', 'filters');
+  const levelChips = el('div', 'chips');
+  levelChips.setAttribute('role', 'group');
+  levelChips.setAttribute('aria-label', t('hub.level'));
+  const all = el('button', 'chip', t('find.all'));
+  all.type = 'button';
+  all.dataset.level = 'all';
+  all.setAttribute('aria-pressed', 'true');
+  levelChips.appendChild(all);
+  for (const lv of LEVELS) {
+    const b = el('button', 'chip', lv.label[lang()]);
+    b.type = 'button';
+    b.dataset.level = lv.id;
+    b.setAttribute('aria-pressed', 'false');
+    b.title = lv.desc[lang()];
+    levelChips.appendChild(b);
+  }
+  filters.appendChild(levelChips);
+
+  const themeChips = el('div', 'chips themes');
+  themeChips.setAttribute('role', 'group');
+  themeChips.setAttribute('aria-label', t('hub.theme'));
+  const allT = el('button', 'chip', t('find.all'));
+  allT.type = 'button';
+  allT.dataset.theme = 'all';
+  allT.setAttribute('aria-pressed', 'true');
+  themeChips.appendChild(allT);
+  for (const th of THEMES) {
+    const b = el('button', 'chip', th.label[lang()]);
+    b.type = 'button';
+    b.dataset.theme = th.id;
+    b.setAttribute('aria-pressed', 'false');
+    themeChips.appendChild(b);
+  }
+  filters.appendChild(themeChips);
+  cat.appendChild(filters);
+
+  const list = el('div', 'book-grid');
+  cat.appendChild(list);
+
+  const paint = () => {
+    const lv = filters.querySelector('.chips [data-level][aria-pressed="true"]')?.dataset.level || 'all';
+    const th = filters.querySelector('.themes [data-theme][aria-pressed="true"]')?.dataset.theme || 'all';
+    list.innerHTML = '';
+    const rows = BOOKS.filter(b => (lv === 'all' || b.level === lv) && (th === 'all' || b.theme === th));
+    for (const b of rows) list.appendChild(bookCard(b));
+  };
+  filters.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-level], button[data-theme]');
+    if (!b) return;
+    const group = b.dataset.level ? filters.querySelectorAll('[data-level]') : filters.querySelectorAll('[data-theme]');
+    group.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    paint();
+  });
+  paint();
+  wrap.appendChild(cat);
+
+  // 사용법
+  const how = el('section', 'howto');
+  how.appendChild(el('h2', null, t('hub.howTo')));
+  const ol = el('ol', 'steps');
+  for (const k of ['hub.how1', 'hub.how2', 'hub.how3', 'hub.how4']) {
+    const li = el('li');
+    li.textContent = t(k);
+    ol.appendChild(li);
+  }
+  how.appendChild(ol);
+  wrap.appendChild(how);
+
+  root.appendChild(wrap);
+  root.addEventListener('click', onPlayClick);
+}
+
+/* ── 원서 찾기 ─────────────────────────────────────────────────────────── */
+export async function renderFind(root, params) {
+  root.innerHTML = '';
+  const wrap = el('div', 'view find');
+  const head = el('section', 'page-head');
+  head.innerHTML = `<h1>${t('find.title')}</h1><p class="lede">${t('find.lede')}</p>`;
+  wrap.appendChild(head);
+
+  const seOnly = params.get('se') === '1';
+  wrap.appendChild(searchForm(t('find.placeholder'), async (q) => {
+    const out = await api.searchGutenberg(q);
+    return out.books;
+  }, (list, holder) => {
+    if (!list.length) {
+      holder.appendChild(el('p', 'muted empty-line', t('find.empty')));
+      return;
+    }
+    const grid = el('div', 'book-grid');
+    for (const r of list) grid.appendChild(resultCard(r));
+    holder.appendChild(grid);
+  }, t('find.results')));
+
+  const hint = el('p', 'muted hint', t('find.hint'));
+  wrap.appendChild(hint);
+
+  // Standard Ebooks 판본 모음
+  const seSection = el('section', 'catalog');
+  seSection.appendChild(el('h2', null, t('src.se.name')));
+  seSection.appendChild(el('p', 'muted', t('src.se.desc')));
+  const seGrid = el('div', 'se-grid');
+  for (const b of BOOKS.filter(x => x.se)) {
+    const card = el('a', 'se-card');
+    card.href = seUrl(b.se);
+    card.target = '_blank';
+    card.rel = 'noopener';
+    card.dataset.se = b.se;
+    card.innerHTML = `<span class="se-title"></span><span class="se-author"></span><span class="se-note"></span>`;
+    card.querySelector('.se-title').textContent = bookName(b);
+    card.querySelector('.se-author').textContent = b.author;
+    card.querySelector('.se-note').textContent = b.note[lang()];
+    seGrid.appendChild(card);
+  }
+  seSection.appendChild(seGrid);
+  wrap.appendChild(seSection);
+
+  root.appendChild(wrap);
+  root.addEventListener('click', onPlayClick);
+  if (seOnly) seSection.scrollIntoView({ block: 'start' });
+}
+
+/* ── 검색 폼(공통) ─────────────────────────────────────────────────────── */
+function searchForm(placeholder, run, paint, resultLabel) {
+  const box = el('div', 'search-block');
+  const form = el('form', 'search');
+  form.setAttribute('role', 'search');
+  const input = el('input');
+  input.type = 'search';
+  input.name = 'q';
+  input.placeholder = placeholder;
+  input.autocomplete = 'off';
+  input.setAttribute('aria-label', placeholder);
+  const btn = el('button', 'btn primary', t('common.search'));
+  btn.type = 'submit';
+  form.append(input, btn);
+  box.appendChild(form);
+
+  const status = el('p', 'muted status');
+  status.setAttribute('role', 'status');
+  box.appendChild(status);
+  const results = el('div', 'results');
+  box.appendChild(results);
+
+  let last = '';
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = input.value.trim();
+    if (!q || q === last) return;
+    last = q;
+    status.textContent = t('find.searching');
+    results.innerHTML = '';
+    try {
+      const list = await run(q);
+      status.textContent = list.length ? resultLabel.replace('{n}', String(list.length)) : '';
+      paint(list, results);
+    } catch (err) {
+      status.textContent = err?.message && err.message !== 'HTTP 502' ? err.message : t('err.network');
+    }
+  });
+  return box;
+}
+
+/* ── 오디오북 ─────────────────────────────────────────────────────────── */
+export async function renderAudio(root) {
+  root.innerHTML = '';
+  const wrap = el('div', 'view audio');
+  const head = el('section', 'page-head');
+  head.innerHTML = `<h1>${t('audio.title')}</h1><p class="lede">${t('audio.lede')}</p>`;
+  wrap.appendChild(head);
+
+  // 바로 들을 수 있는 책(카탈로그 중 LibriVox 번호가 있는 것)
+  const shelf = el('section', 'catalog');
+  shelf.appendChild(el('h2', null, t('audio.shelf')));
+  const grid = el('div', 'book-grid');
+  for (const b of BOOKS.filter(x => x.lv)) grid.appendChild(bookCard(b));
+  shelf.appendChild(grid);
+  wrap.appendChild(shelf);
+
+  const searchBox = el('section', 'catalog');
+  searchBox.appendChild(el('h2', null, t('nav.audio')));
+  searchBox.appendChild(searchForm(t('audio.placeholder'), async (q) => {
+    const out = await api.getLibrivox({ q });
+    return out.books || [];
+  }, (list, holder) => {
+    if (!list.length) { holder.appendChild(el('p', 'muted empty-line', t('audio.notFound'))); return; }
+    const ul = el('div', 'lv-list');
+    for (const b of list) ul.appendChild(lvCard(b));
+    holder.appendChild(ul);
+  }, '{n}'));
+  wrap.appendChild(searchBox);
+
+  root.appendChild(wrap);
+  root.addEventListener('click', onPlayClick);
+}
+
+function lvCard(b) {
+  const card = el('article', 'lv-card');
+  const info = el('div', 'lv-info');
+  info.appendChild(el('h3', 'book-title', b.title));
+  info.appendChild(el('span', 'book-sub', (b.authors || []).join(', ') || '—'));
+  const meta = [b.totaltime ? minutesText(parseClock(b.totaltime)) : '', b.sections ? `${b.sections} ${t('audio.chapters')}` : '', b.language].filter(Boolean).join(' · ');
+  info.appendChild(el('span', 'book-meta', meta));
+  if (b.description) info.appendChild(el('p', 'book-note', b.description.slice(0, 180)));
+  card.appendChild(info);
+
+  const acts = el('div', 'lv-acts');
+  const play = el('button', 'btn small');
+  play.type = 'button';
+  play.dataset.lv = b.id;
+  play.dataset.title = b.title;
+  play.textContent = t('common.listen');
+  acts.appendChild(play);
+  if (b.chapters.length) {
+    const ch = el('button', 'btn ghost small');
+    ch.type = 'button';
+    ch.dataset.chapters = b.id;
+    ch.textContent = `${t('audio.chapters')} ${b.chapters.length}`;
+    acts.appendChild(ch);
+  }
+  const ext = el('a', 'link-small', 'LibriVox');
+  ext.href = b.urlLibrivox || 'https://librivox.org/';
+  ext.target = '_blank';
+  ext.rel = 'noopener';
+  acts.appendChild(ext);
+  card.appendChild(acts);
+  card._book = b;
+  return card;
+}
+
+/* 재생 버튼 공통 처리 */
+async function onPlayClick(e) {
+  const btn = e.target.closest('[data-play], [data-lv], [data-chapters]');
+  if (!btn) return;
+  const lvId = btn.dataset.play || btn.dataset.lv || btn.dataset.chapters;
+  if (!lvId) return;
+  btn.setAttribute('disabled', 'true');
+  try {
+    const out = await api.getLibrivox({ id: lvId });
+    const b = (out.books || [])[0];
+    if (!b || !b.chapters.length) throw new Error(t('audio.notFound'));
+    const gid = btn.dataset.gid ? Number(btn.dataset.gid) : gutenbergIdFrom(b);
+    player.open({ title: b.title, chapters: b.chapters, totaltime: b.totaltime, gutenbergId: gid });
+    document.documentElement.classList.add('has-dock');
+  } catch (err) {
+    btn.removeAttribute('disabled');
+    const msg = el('p', 'muted empty-line', err?.message || t('err.network'));
+    btn.closest('.book-acts, .lv-acts')?.appendChild(msg);
+    return;
+  }
+  btn.removeAttribute('disabled');
+}
+
+const gutenbergIdFrom = (b) => {
+  const m = String(b.urlText || '').match(/gutenberg\.org\/(?:ebooks|etext)\/(\d+)/);
+  return m ? Number(m[1]) : 0;
+};
+
+/* ── 쉬운 위키 ─────────────────────────────────────────────────────────── */
+const WIKI_SUGGESTIONS = ['Albert Einstein', 'Solar System', 'Marie Curie', 'Volcano', 'Honey bee', 'Leonardo da Vinci', 'Photosynthesis', 'Great Wall of China'];
+
+export async function renderWiki(root) {
+  root.innerHTML = '';
+  const wrap = el('div', 'view wiki');
+  const head = el('section', 'page-head');
+  head.innerHTML = `<h1>${t('wiki.title')}</h1><p class="lede">${t('wiki.lede')}</p>`;
+  wrap.appendChild(head);
+
+  const box = el('section', 'catalog');
+  const form = el('form', 'search');
+  form.setAttribute('role', 'search');
+  const input = el('input');
+  input.type = 'search';
+  input.placeholder = t('wiki.placeholder');
+  input.setAttribute('aria-label', t('wiki.placeholder'));
+  input.autocomplete = 'off';
+  const submit = el('button', 'btn primary', t('common.search'));
+  submit.type = 'submit';
+  form.append(input, submit);
+  box.appendChild(form);
+
+  const status = el('p', 'muted status');
+  status.setAttribute('role', 'status');
+  box.appendChild(status);
+  const results = el('div', 'wiki-results');
+  box.appendChild(results);
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = input.value.trim();
+    if (!q) return;
+    status.textContent = t('find.searching');
+    results.innerHTML = '';
+    try {
+      const list = await api.wikiSearch(q);
+      status.textContent = list.length ? t('find.results', { n: list.length }) : t('wiki.notFound');
+      for (const r of list) results.appendChild(await wikiCard(r.title, r.snippet));
+    } catch {
+      status.textContent = t('err.network');
+    }
+  });
+  wrap.appendChild(box);
+
+  const sug = el('section', 'catalog');
+  sug.appendChild(el('h2', null, t('wiki.suggest')));
+  const grid = el('div', 'wiki-grid');
+  for (const title of WIKI_SUGGESTIONS) {
+    const a = el('a', 'wiki-tile');
+    a.href = `#/read?wiki=${encodeURIComponent(title)}`;
+    a.innerHTML = `<span class="wiki-tile-title"></span><span class="wiki-tile-go">${t('wiki.read')} →</span>`;
+    a.querySelector('.wiki-tile-title').textContent = title;
+    grid.appendChild(a);
+  }
+  sug.appendChild(grid);
+  const rnd = el('button', 'btn ghost', t('wiki.random'));
+  rnd.type = 'button';
+  rnd.addEventListener('click', async () => {
+    rnd.disabled = true;
+    try {
+      const title = await api.wikiRandom();
+      if (title) location.hash = `#/read?wiki=${encodeURIComponent(title)}`;
+    } catch { status.textContent = t('err.network'); }
+    rnd.disabled = false;
+  });
+  sug.appendChild(rnd);
+  wrap.appendChild(sug);
+  wrap.appendChild(el('p', 'muted', t('wiki.source')));
+
+  root.appendChild(wrap);
+}
+
+async function wikiCard(title, snippet) {
+  const card = el('article', 'wiki-card');
+  const left = el('div', 'wiki-card-body');
+  left.appendChild(el('h3', 'book-title', title));
+  if (snippet) left.appendChild(el('p', 'book-note', snippet));
+  const go = el('a', 'btn small', t('wiki.read'));
+  go.href = `#/read?wiki=${encodeURIComponent(title)}`;
+  left.appendChild(go);
+  card.appendChild(left);
+  try {
+    const s = await api.wikiSummary(title);
+    if (s.thumb) {
+      const img = el('img', 'thumb');
+      img.src = s.thumb;
+      img.alt = '';
+      img.width = 120;
+      img.height = 120;
+      img.loading = 'lazy';
+      img.addEventListener('error', () => img.remove());
+      card.insertBefore(img, left);
+    }
+    if (s.description) left.insertBefore(el('span', 'book-sub', s.description), left.children[1] || null);
+  } catch { /* 요약이 없어도 문서는 읽을 수 있다 */ }
+  return card;
+}
+
+/* ── 단어장 ───────────────────────────────────────────────────────────── */
+export function renderWords(root) {
+  root.innerHTML = '';
+  const wrap = el('div', 'view words');
+  const head = el('section', 'page-head');
+  head.innerHTML = `<h1>${t('words.title')}</h1><p class="lede">${t('words.lede')}</p>`;
+  wrap.appendChild(head);
+
+  const all = wordStore.all();
+  const bar = el('div', 'words-bar');
+  const count = el('p', 'words-count', t('words.count', { n: all.length }));
+  const search = el('input');
+  search.type = 'search';
+  search.placeholder = t('words.search');
+  search.setAttribute('aria-label', t('words.search'));
+  const exp = el('div', 'export');
+  exp.appendChild(el('span', 'muted', t('words.export')));
+  for (const kind of ['txt', 'md', 'json']) {
+    const b = el('button', 'btn ghost small', t(`words.export${kind === 'md' ? 'Md' : kind === 'txt' ? 'Txt' : 'Json'}`));
+    b.type = 'button';
+    b.dataset.export = kind;
+    exp.appendChild(b);
+  }
+  bar.append(count, search, exp);
+  wrap.appendChild(bar);
+
+  wrap.appendChild(el('h2', null, t('words.saved')));
+  const list = el('div', 'word-list');
+  wrap.appendChild(list);
+
+  const paint = () => {
+    const q = search.value.trim().toLowerCase();
+    const rows = wordStore.all().filter(x => !q || x.w.toLowerCase().includes(q) || (x.gloss || '').toLowerCase().includes(q));
+    list.innerHTML = '';
+    count.textContent = t('words.count', { n: rows.length });
+    if (!rows.length) {
+      list.appendChild(el('p', 'muted empty-line', t('words.empty')));
+      return;
+    }
+    for (const x of rows) {
+      const row = el('div', 'word-row');
+      const main = el('div', 'word-main');
+      const h = el('p', 'word-line');
+      h.appendChild(el('strong', null, x.w));
+      if (x.pos) h.appendChild(el('span', 'tag', x.pos));
+      if (x.gloss) h.appendChild(el('span', 'gloss', ` — ${x.gloss}`));
+      main.appendChild(h);
+      if (x.sentence) main.appendChild(el('p', 'quote small', `“${x.sentence}”`));
+      const meta = [x.book, x.loc, x.at ? new Date(x.at).toLocaleDateString(lang() === 'ko' ? 'ko-KR' : 'en-US') : ''].filter(Boolean).join(' · ');
+      if (meta) main.appendChild(el('p', 'src', `${t('words.from')}: ${meta}`));
+      row.appendChild(main);
+
+      const acts = el('div', 'word-acts');
+      const say = el('button', 'icon-btn');
+      say.type = 'button';
+      say.dataset.say = x.w;
+      say.setAttribute('aria-label', `${t('words.speak')} ${x.w}`);
+      say.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l4 3V7L7 10H4Z"/><path d="M15 9a4 4 0 0 1 0 6"/></svg>';
+      const del = el('button', 'icon-btn');
+      del.type = 'button';
+      del.dataset.del = x.w;
+      del.setAttribute('aria-label', t('words.remove', { w: x.w }));
+      del.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12"/></svg>';
+      acts.append(say, del);
+      row.appendChild(acts);
+      list.appendChild(row);
+    }
+  };
+  paint();
+
+  search.addEventListener('input', paint);
+  wrap.addEventListener('click', (e) => {
+    const ex = e.target.closest('[data-export]');
+    if (ex) {
+      const rows = wordStore.all();
+      if (!rows.length) return;
+      const out = exportWords(rows, lang());
+      const kind = ex.dataset.export;
+      const mime = kind === 'json' ? 'application/json' : kind === 'md' ? 'text/markdown' : 'text/plain';
+      download(out[kind], `${out.name}.${kind}`, mime);
+      return;
+    }
+    const say = e.target.closest('[data-say]');
+    if (say) {
+      const u = new SpeechSynthesisUtterance(say.dataset.say);
+      u.lang = 'en-US';
+      u.rate = 0.92;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+      return;
+    }
+    const del = e.target.closest('[data-del]');
+    if (del) { wordStore.remove(del.dataset.del); paint(); }
+  });
+
+  root.appendChild(wrap);
+}
+
+export { bookName, cover, minutesText };

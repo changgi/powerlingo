@@ -16,7 +16,8 @@ self.addEventListener('fetch', event => {
   if (url.pathname.startsWith('/api/') || url.pathname === '/login') return;  // 서버 함수·로그인은 캐시하지 않는다
   if (req.mode === 'navigate') {                                            // 페이지: 네트워크 먼저, 안 되면 캐시된 index.html
     event.respondWith(fetch(req).then(r => {
-      if (r.ok && !/no-store/i.test(r.headers.get('cache-control') || '')) { const copy = r.clone(); caches.open(VERSION).then(c => c.put('/index.html', copy)).catch(() => {}); } // 로그인 화면(no-store)은 저장하지 않는다
+      // 앱 첫 화면(/)만 index.html 사본으로 저장한다. /expand/ 같은 다른 화면이 사본을 덮어쓰지 않게 경로를 확인한다
+      if (r.ok && (url.pathname === '/' || url.pathname === '/index.html') && !/no-store/i.test(r.headers.get('cache-control') || '')) { const copy = r.clone(); caches.open(VERSION).then(c => c.put('/index.html', copy)).catch(() => {}); }
       return r;
     }).catch(() => caches.match('/index.html')));
     return;

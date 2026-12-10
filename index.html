@@ -107,7 +107,8 @@ body.note .sync{color:#5B5245}
 .header{display:flex;align-items:center;justify-content:space-between;padding:18px 0 12px}
 .header h1{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em;line-height:1.3}
 .header h1 small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:2px}
-.icon-btn{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;color:var(--muted)}
+.icon-btn{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;color:var(--muted);text-decoration:none}
+.header-actions{display:flex;align-items:center;gap:2px}
 .icon-btn:hover{background:var(--soft);color:var(--text)}
 
 /* ── Supabase 연결 상태 줄 ── */
@@ -376,9 +377,14 @@ textarea.p-input{width:100%;margin-top:12px;border:1px solid var(--line);border-
 <div class="app">
   <header class="header">
     <h1>창기창기의 마이링고<small>업무 영어 표현을 모아 두고 틈틈이 복습하는 단어장</small></h1>
-    <button type="button" class="icon-btn" id="btnSettings" aria-label="설정" title="설정">
-      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h12"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
-    </button>
+    <div class="header-actions">
+      <a class="icon-btn" id="btnExpand" href="./expand/" aria-label="파워링고 확장판 — 무료 원서·오디오북·탭 해설" title="파워링고 확장판 — 무료 원서·오디오북·탭 해설">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5V5.5Z"/><path d="M8 7h7M8 10.5h5"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19"/></svg>
+      </a>
+      <button type="button" class="icon-btn" id="btnSettings" aria-label="설정" title="설정">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h12"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+      </button>
+    </div>
   </header>
   <!-- Supabase 연결 상태 · 저장/불러오기 실패 이유가 여기에 보인다 -->
   <div class="sync loading" id="sync" role="status" aria-live="polite"></div>
