@@ -69,6 +69,11 @@ export const reader = {
     root.appendChild(this.shell());
     this.paintBar();
     this.setLoading(true);
+    /* 본문을 가져오는 동안에도 오른쪽 패널을 먼저 열어 둔다 — 무엇을 할 수 있는지 보이고, 화면이 덜 흔들린다 */
+    if (window.matchMedia('(min-width: 861px)').matches) {
+      this.openPanel('word');
+      this.renderEmptyPanel();
+    }
 
     let text = '';
     try {
