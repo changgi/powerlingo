@@ -5,8 +5,8 @@
 
 import { t, lang } from './i18n.js';
 import * as api from './api.js';
-import { localLookup, grammarOf, posLabel, analyzeSentence, contextNote, splitByWord } from './lexicon.js';
-import { words as wordStore, progress, settings, lexicon } from './store.js';
+import { localLookup, grammarOf, posLabel, analyzeSentence, contextNote, splitByWord, phraseRanges } from './lexicon.js';
+import { words as wordStore, progress, settings, lexicon, audioPos } from './store.js';
 import { player } from './player.js';
 
 const CHUNK = 70;                       // 한 번에 그리는 문단 수 (긴 책에서도 화면이 멈추지 않게)
@@ -18,6 +18,14 @@ const el = (tag, cls, text) => {
   if (cls) n.className = cls;
   if (text !== undefined) n.textContent = text;
   return n;
+};
+
+const clockOf = (sec) => {
+  const n = Math.max(0, Math.floor(Number(sec) || 0));
+  const h = Math.floor(n / 3600);
+  const m = Math.floor((n % 3600) / 60);
+  const ss = n % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${m}:${String(ss).padStart(2, '0')}`;
 };
 
 const clip = (s, n) => {
@@ -39,6 +47,8 @@ export const reader = {
   saveTimer: 0, scrollTimer: 0,
   ctx: null,                      // 마지막 문장 해설 결과
   token: 0,                       // 늦게 도착한 응답을 버리는 표식
+  follow: false,                  // 오디오 장을 따라 본문을 옮길지
+  _rov: null,                     // 지금 Tab 으로 잡히는 낱말(roving tabindex)
 
   async mount(root, params) {
     this.root = root;
@@ -87,6 +97,17 @@ export const reader = {
     this.paintBar();
     this.renderNext(true);
     this.restore();
+    const chParam = Number(params.get('ch'));
+    if (Number.isFinite(chParam) && chParam >= 0) setTimeout(() => this.jumpToChapter(chParam), 80);
+    this._onChapter = (e) => {
+      if (!this.follow || !this.book || !player.book) return;
+      const lb = player.book;
+      const sameBook = (lb.gutenbergId && Number(lb.gutenbergId) === Number(this.book.id))
+        || (this.book.lv && lb.librivoxId === this.book.lv);
+      if (!sameBook) return;
+      this.jumpToChapter(Number(e.detail && e.detail.index) || 0);
+    };
+    document.addEventListener('plx:chapter', this._onChapter);
     setTimeout(() => this.updateProgress(), 300);
     if (window.matchMedia('(min-width: 861px)').matches) {
       this.openPanel('word');
@@ -96,6 +117,9 @@ export const reader = {
 
   unmount() {
     this.token += 1;
+    if (this._onChapter) { document.removeEventListener('plx:chapter', this._onChapter); this._onChapter = null; }
+    if (this._onKey && this.$text) this.$text.removeEventListener('keydown', this._onKey);
+    this._rov = null; this.follow = false;
     if (this._onScroll) { window.removeEventListener('scroll', this._onScroll); this._onScroll = null; }
     if (this.observer) { this.observer.disconnect(); this.observer = null; }
     if (this.scrollTimer) { clearTimeout(this.scrollTimer); this.scrollTimer = 0; }
@@ -135,7 +159,7 @@ export const reader = {
     const text = el('article', 'prose');
     text.id = 'readerText';
     text.setAttribute('tabindex', '-1');
-    text.setAttribute('aria-label', t('reader.tapHint'));
+    text.setAttribute('aria-label', `${t('reader.tapHint')} — ${t('reader.keyHint')}`);
 
     const more = el('div', 'reader-more');
     more.id = 'readerMore';
@@ -163,6 +187,20 @@ export const reader = {
 
     wrap.addEventListener('click', (e) => this.onClick(e));
     text.addEventListener('click', (e) => this.onWordClick(e));
+    this._onKey = (e) => this.onTextKey(e);
+    text.addEventListener('keydown', this._onKey);
+    text.addEventListener('focusin', (e) => {
+      const w = e.target.closest && e.target.closest('.w');
+      if (w) this.setRoving(w);
+    });
+    wrap.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.$panel && !this.$panel.hidden) {
+        e.preventDefault();
+        const back = this.cur ? this.$text.querySelector(`.w[data-pi="${this.cur.pi}"][data-si="${this.cur.si}"]`) : null;
+        this.closePanel();
+        if (back) { this.setRoving(back); back.focus({ preventScroll: true }); }
+      }
+    });
     this._onScroll = () => this.onScroll();
     window.addEventListener('scroll', this._onScroll, { passive: true });
     return wrap;
@@ -202,11 +240,20 @@ export const reader = {
     if (b.note) head.appendChild(el('p', 'book-head-note', b.note[lang()] || b.note.ko));
     const acts = el('div', 'book-head-acts');
     if (b.lv) {
+      const pos = audioPos.get(`lv:${b.lv}`);
       const listen = el('button', 'btn small');
       listen.type = 'button';
       listen.dataset.act = 'audio';
-      listen.textContent = `♪ ${t('reader.audio')}`;
+      listen.textContent = pos && pos.i >= 0
+        ? `♪ ${t('reader.audioResume', { ch: (pos.i || 0) + 1, t: clockOf(pos.t) })}`
+        : `♪ ${t('reader.audio')}`;
       acts.appendChild(listen);
+      const follow = el('button', 'btn ghost small');
+      follow.type = 'button';
+      follow.dataset.act = 'follow';
+      follow.setAttribute('aria-pressed', String(!!this.follow));
+      follow.textContent = this.follow ? `☑ ${t('reader.followOff')}` : `☐ ${t('reader.followOn')}`;
+      acts.appendChild(follow);
     }
     if (this.source === 'gutenberg') {
       const g = el('a', 'link-small', 'Gutenberg');
@@ -229,6 +276,7 @@ export const reader = {
       acts.appendChild(w);
     }
     head.appendChild(acts);
+    head.appendChild(el('p', 'key-hint', t('reader.keyHint')));
   },
 
   renderEmptyPanel() {
@@ -323,6 +371,10 @@ export const reader = {
     }
     this.rendered = i;
     text.appendChild(frag);
+    if (first && !this._rov) {
+      const w0 = text.querySelector('.w');
+      if (w0) { w0.tabIndex = 0; this._rov = w0; }
+    }
     if (more) {
       if (this.rendered < this.paras.length) {
         more.innerHTML = `<button type="button" class="btn ghost wide" data-act="more">${t('reader.loadMore')}</button>`;
@@ -339,6 +391,8 @@ export const reader = {
     let last = 0;
     let si = 0;
     let m;
+    const ranges = phraseRanges(text);
+    let ri = 0;
     WORD_RE.lastIndex = 0;
     while ((m = WORD_RE.exec(text))) {
       if (m.index > last) p.appendChild(document.createTextNode(text.slice(last, m.index)));
@@ -346,6 +400,8 @@ export const reader = {
       span.dataset.w = m[0].toLowerCase();
       span.dataset.pi = String(pi);
       span.dataset.si = String(si);
+      while (ri < ranges.length && ranges[ri][1] <= m.index) ri += 1;
+      if (ri < ranges.length && ranges[ri][0] <= m.index && ranges[ri][1] >= m.index + m[0].length) span.classList.add('ph');
       p.appendChild(span);
       const list = this.occ.get(span.dataset.w) || [];
       if (list.length < 3) { list.push({ pi, si }); this.occ.set(span.dataset.w, list); }
@@ -399,6 +455,8 @@ export const reader = {
     this.cur = { word: span.textContent, pi, si, sentence, base: '', pos: '', gloss: '' };
     this.$text.querySelectorAll('.w.sel').forEach(n => n.classList.remove('sel'));
     span.classList.add('sel');
+    this.setRoving(span);
+    if (document.activeElement !== span) { try { span.focus({ preventScroll: true }); } catch { /* 포커스가 막히면 그대로 둔다 */ } }
     this.openPanel('word');
     this.renderWordPanel();
   },
@@ -554,10 +612,7 @@ export const reader = {
     const wrap = el('div', 'block');
     wrap.appendChild(el('h3', null, t('panel.context')));
     const q = el('p', 'quote');
-    for (const part of splitByWord(cur.sentence, cur.word)) {
-      if (part.hit) { const b = el('mark', null, part.text); q.appendChild(b); }
-      else q.appendChild(document.createTextNode(part.text));
-    }
+    this.fillQuote(q, cur.sentence, cur.word);
     wrap.appendChild(q);
     const note = contextNote(cur.word, cur.sentence, cur.pos, lang(), !!this.cache.get(cur.word.toLowerCase())?.defs?.length || !!cur.gloss);
     const np = el('p', 'ctx-note', note);
@@ -616,10 +671,7 @@ export const reader = {
     body.innerHTML = '';
     const card = el('div', 'card');
     const q = el('p', 'quote big');
-    for (const part of splitByWord(s, this.cur.word)) {
-      if (part.hit) q.appendChild(el('mark', null, part.text));
-      else q.appendChild(document.createTextNode(part.text));
-    }
+    this.fillQuote(q, s, this.cur.word);
     card.appendChild(q);
 
     const rows = el('dl', 'analysis');
@@ -637,6 +689,19 @@ export const reader = {
     for (const p of a.patterns) row(t('sent.pattern'), `${lang() === 'ko' ? p.ko : p.en} — ${p.note[lang()]}`);
     row(t('sent.length'), t('sent.words', { n: a.words }));
     card.appendChild(rows);
+
+    if (a.phrases && a.phrases.length) {
+      const wrapPh = el('div', 'block');
+      wrapPh.appendChild(el('h3', null, t('sent.phrases')));
+      for (const f of a.phrases) {
+        const item = el('div', 'phrase-item');
+        item.appendChild(el('strong', null, f.p));
+        item.appendChild(el('span', 'phrase-ko', f.ko));
+        if (f.note) item.appendChild(el('p', 'muted', f.note));
+        wrapPh.appendChild(item);
+      }
+      card.appendChild(wrapPh);
+    }
 
     card.appendChild(el('p', 'src', t('panel.ruleBased')));
 
@@ -680,6 +745,7 @@ export const reader = {
       return;
     }
     if (a === 'audio') return this.playAudio();
+    if (a === 'follow') return this.toggleFollow();
     if (a === 'smaller' || a === 'bigger') {
       const cur = settings.get().fontSize || 19;
       settings.set({ fontSize: Math.min(26, Math.max(16, cur + (a === 'bigger' ? 1 : -1))) });
@@ -750,7 +816,7 @@ export const reader = {
       const out = await api.getLibrivox({ id: b.lv });
       const book = (out.books || [])[0];
       if (!book || !book.chapters.length) throw new Error(t('audio.notFound'));
-      player.open({ title: book.title || b.title, chapters: book.chapters, gutenbergId: b.id });
+      player.open({ title: book.title || b.title, chapters: book.chapters, gutenbergId: b.id, librivoxId: b.lv });
     } catch (err) {
       const acts = this.root?.querySelector('.book-head-acts');
       if (acts) acts.appendChild(el('span', 'muted', err?.message || t('err.network')));
@@ -801,6 +867,102 @@ export const reader = {
     this.root.appendChild(sheet);
     sheet.querySelector('[data-act="closeChapters"]')?.focus();
     sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
+  },
+
+  /* ── 키보드 낱말 이동 (roving tabindex) ──────────────────────────────────
+     낱말마다 버튼을 만들면 44px 터치 규칙과 스크린리더 낭독이 깨진다.
+     그래서 한 번에 한 낱말만 Tab 으로 잡히게 하고(tabindex 0), 화살표로 옮긴다. */
+  setRoving(span) {
+    if (this._rov && this._rov !== span && this._rov !== document.activeElement) this._rov.tabIndex = -1;
+    if (span) { span.tabIndex = 0; this._rov = span; }
+  },
+
+  wordsIn(pi) {
+    const p = this.$text && this.$text.querySelector(`p[data-pi="${pi}"]`);
+    return p ? Array.from(p.querySelectorAll('.w')) : [];
+  },
+
+  focusFirstWord() {
+    const first = this.$text && this.$text.querySelector('.w');
+    if (!first) return;
+    this.setRoving(first);
+    first.focus({ preventScroll: true });
+    first.scrollIntoView({ block: 'center' });
+  },
+
+  moveWord(span, dir) {
+    const pi = Number(span.dataset.pi);
+    let si = Number(span.dataset.si) + dir;
+    let list = this.wordsIn(pi);
+    let next = list[si];
+    if (!next) {
+      let npi = pi + dir;
+      let guard = 0;
+      while (npi >= 0 && npi < this.paras.length && guard < 6) {
+        if (dir > 0 && npi >= this.rendered) this.renderNext();
+        const l2 = this.wordsIn(npi);
+        if (l2.length) { next = dir > 0 ? l2[0] : l2[l2.length - 1]; break; }
+        npi += dir; guard += 1;
+      }
+    }
+    if (!next) return;
+    this.setRoving(next);
+    next.focus({ preventScroll: true });
+    next.scrollIntoView({ block: 'center' });
+  },
+
+  onTextKey(e) {
+    const span = e.target && e.target.closest ? e.target.closest('.w') : null;
+    if (!span) {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); this.focusFirstWord(); }
+      return;
+    }
+    if (e.key === 'ArrowRight') { e.preventDefault(); this.moveWord(span, 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); this.moveWord(span, -1); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.onWordActivate(span); }
+  },
+
+  toggleFollow() {
+    this.follow = !this.follow;
+    this.paintHead();
+    if (!this.follow || !player.book) return;
+    const lb = player.book;
+    const sameBook = (lb.gutenbergId && Number(lb.gutenbergId) === Number(this.book.id))
+      || (this.book.lv && lb.librivoxId === this.book.lv);
+    if (sameBook) this.jumpToChapter(player.index || 0);
+  },
+
+  jumpToChapter(i) {
+    const c = this.chapters && this.chapters[i];
+    if (c) this.jumpTo(c.i, 0);
+  },
+
+  quoteParts(sentence, word) {
+    const s = String(sentence || '');
+    const ranges = phraseRanges(s);
+    const re = /[A-Za-z][A-Za-z'’-]*/g;
+    const out = [];
+    let last = 0;
+    let m;
+    while ((m = re.exec(s))) {
+      if (m.index > last) out.push({ text: s.slice(last, m.index), hit: false, ph: false });
+      const start = m.index;
+      const end = m.index + m[0].length;
+      const hit = String(m[0]).toLowerCase() === String(word || '').toLowerCase();
+      const ph = ranges.some(([a, b]) => a <= start && end <= b);
+      out.push({ text: m[0], hit, ph });
+      last = end;
+    }
+    if (last < s.length) out.push({ text: s.slice(last), hit: false, ph: false });
+    return out;
+  },
+
+  fillQuote(node, sentence, word) {
+    for (const part of this.quoteParts(sentence, word)) {
+      if (part.hit) node.appendChild(el('mark', null, part.text));
+      else if (part.ph) node.appendChild(el('span', 'ph', part.text));
+      else node.appendChild(document.createTextNode(part.text));
+    }
   },
 
   jumpTo(pi, si = 0) {

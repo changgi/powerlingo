@@ -3,8 +3,9 @@
 import { t, lang } from './i18n.js';
 import * as api from './api.js';
 import { BOOKS, LEVELS, THEMES, coverOf, gutUrl, seUrl, parseClock } from './data-books.js';
+import { seMeta } from './data-se.js';
 import { player } from './player.js';
-import { words as wordStore, progress, listening, days, exportWords, download } from './store.js';
+import { words as wordStore, progress, listening, days, exportWords, download, audioPos } from './store.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -41,6 +42,14 @@ const levelBadge = (lv) => {
   return s;
 };
 
+const clockText = (sec) => {
+  const n = Math.max(0, Math.floor(Number(sec) || 0));
+  const h = Math.floor(n / 3600);
+  const m = Math.floor((n % 3600) / 60);
+  const ss = n % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${m}:${String(ss).padStart(2, '0')}`;
+};
+
 const minutesText = (min) => {
   if (!min) return '';
   const h = Math.floor(min / 60);
@@ -68,6 +77,7 @@ function bookCard(b, opts = {}) {
   body.appendChild(sub);
   if (b.note) body.appendChild(el('p', 'book-note', b.note[lang()] || b.note.ko));
   if (opts.meta) body.appendChild(el('span', 'book-meta', opts.meta));
+  if (opts.resume) body.appendChild(el('span', 'book-meta resume-line', opts.resume));
 
   const acts = el('div', 'book-acts');
   const read = el('a', 'btn small', t('common.read'));
@@ -79,7 +89,7 @@ function bookCard(b, opts = {}) {
     listen.dataset.play = String(b.lv);
     listen.dataset.title = b.title;
     listen.dataset.gid = String(b.id);
-    listen.textContent = t('common.listen');
+    listen.textContent = opts.resume ? t('audio.resume') : t('common.listen');
     acts.appendChild(listen);
   }
   if (b.se) {
@@ -313,15 +323,35 @@ export async function renderFind(root, params) {
   seSection.appendChild(el('p', 'muted', t('src.se.desc')));
   const seGrid = el('div', 'se-grid');
   for (const b of BOOKS.filter(x => x.se)) {
+    const m = seMeta(b.se);
     const card = el('a', 'se-card');
     card.href = seUrl(b.se);
     card.target = '_blank';
     card.rel = 'noopener';
     card.dataset.se = b.se;
-    card.innerHTML = `<span class="se-title"></span><span class="se-author"></span><span class="se-note"></span>`;
-    card.querySelector('.se-title').textContent = bookName(b);
-    card.querySelector('.se-author').textContent = b.author;
-    card.querySelector('.se-note').textContent = b.note[lang()];
+    const coverBox = el('span', 'se-cover');
+    if (m && m.cover) {
+      const img = el('img', 'se-img');
+      img.src = m.cover;
+      img.alt = t('find.seCover', { t: b.title });
+      img.width = 92;
+      img.height = 138;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.addEventListener('error', () => coverBox.classList.add('missing'));
+      coverBox.appendChild(img);
+    }
+    card.appendChild(coverBox);
+    const body = el('span', 'se-body');
+    body.appendChild(el('span', 'se-title', bookName(b)));
+    body.appendChild(el('span', 'se-author', b.author));
+    body.appendChild(el('span', 'se-note', m && m.abstract ? m.abstract : b.note[lang()]));
+    if (m) {
+      const bits = [];
+      if (m.words) bits.push(t('find.seMeta', { w: m.words.toLocaleString(lang() === 'ko' ? 'ko-KR' : 'en-US'), d: (m.published || '').slice(0, 4) }));
+      body.appendChild(el('span', 'se-meta', bits.join(' · ')));
+    }
+    card.appendChild(body);
     seGrid.appendChild(card);
   }
   seSection.appendChild(seGrid);
@@ -385,7 +415,11 @@ export async function renderAudio(root) {
   const shelf = el('section', 'catalog');
   shelf.appendChild(el('h2', null, t('audio.shelf')));
   const grid = el('div', 'book-grid');
-  for (const b of BOOKS.filter(x => x.lv)) grid.appendChild(bookCard(b));
+  for (const b of BOOKS.filter(x => x.lv)) {
+    const pos = audioPos.get(`lv:${b.lv}`);
+    const resume = pos ? t('audio.resumeAt', { ch: (pos.i || 0) + 1, t: clockText(pos.t) }) : '';
+    grid.appendChild(bookCard(b, { resume }));
+  }
   shelf.appendChild(grid);
   wrap.appendChild(shelf);
 
@@ -452,7 +486,7 @@ async function onPlayClick(e) {
     const b = (out.books || [])[0];
     if (!b || !b.chapters.length) throw new Error(t('audio.notFound'));
     const gid = btn.dataset.gid ? Number(btn.dataset.gid) : gutenbergIdFrom(b);
-    player.open({ title: b.title, chapters: b.chapters, totaltime: b.totaltime, gutenbergId: gid });
+    player.open({ title: b.title, chapters: b.chapters, totaltime: b.totaltime, gutenbergId: gid, librivoxId: b.id });
     document.documentElement.classList.add('has-dock');
   } catch (err) {
     btn.removeAttribute('disabled');
@@ -582,6 +616,15 @@ export function renderWords(root) {
   search.type = 'search';
   search.placeholder = t('words.search');
   search.setAttribute('aria-label', t('words.search'));
+  const rev = el('div', 'export words-review');
+  if (all.length) {
+    const card = el('a', 'btn small', t('words.review'));
+    card.href = '#/review';
+    const quiz = el('a', 'btn ghost small', t('words.quiz'));
+    quiz.href = '#/review?mode=quiz';
+    rev.append(card, quiz);
+  }
+  bar.append(count, search, rev);
   const exp = el('div', 'export');
   exp.appendChild(el('span', 'muted', t('words.export')));
   for (const kind of ['txt', 'md', 'json']) {
@@ -591,7 +634,7 @@ export function renderWords(root) {
     if (!all.length) b.disabled = true;
     exp.appendChild(b);
   }
-  bar.append(count, search, exp);
+  bar.append(exp);
   wrap.appendChild(bar);
 
   wrap.appendChild(el('h2', null, t('words.saved')));

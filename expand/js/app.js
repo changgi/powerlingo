@@ -6,6 +6,7 @@ import { settings, days } from './store.js';
 import { reader } from './reader.js';
 import { player } from './player.js';
 import { renderHub, renderFind, renderAudio, renderWiki, renderWords } from './views.js';
+import { renderReview } from './review.js';
 
 const $ = (s) => document.querySelector(s);
 let currentView = '';
@@ -17,6 +18,7 @@ const ROUTES = {
   audio: { title: 'audio.title', render: (root) => renderAudio(root) },
   wiki: { title: 'wiki.title', render: (root) => renderWiki(root) },
   words: { title: 'words.title', render: (root) => renderWords(root) },
+  review: { title: 'review.title', render: (root, p) => renderReview(root, p) },
   read: { title: 'nav.hub', render: (root, p) => reader.mount(root, p) },
 };
 
@@ -100,6 +102,16 @@ const setActiveNav = (name) => {
     if (on) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
+  /* 좁은 화면에서 지금 화면의 단추가 가려져 있으면 보이는 자리로 옮긴다 */
+  const current = document.querySelector('.nav a[data-nav][aria-current="page"]');
+  const nav = current && current.closest('.nav');
+  if (current && nav && nav.scrollWidth > nav.clientWidth + 2) {
+    const r = current.getBoundingClientRect();
+    const nr = nav.getBoundingClientRect();
+    if (r.right > nr.right - 6 || r.left < nr.left + 6) {
+      nav.scrollLeft += (r.left - nr.left) - 10;
+    }
+  }
 };
 
 const render = async () => {

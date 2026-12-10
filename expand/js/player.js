@@ -3,7 +3,7 @@
    들은 시간은 브라우저에만 누적한다. */
 
 import { t } from './i18n.js';
-import { listening } from './store.js';
+import { listening, audioPos } from './store.js';
 
 const RATES = [0.75, 0.9, 1, 1.15, 1.3, 1.5];
 
@@ -22,8 +22,16 @@ export const player = {
     if (this.audio) return;
     this.audio = new Audio();
     this.audio.preload = 'none';
-    this.audio.addEventListener('timeupdate', () => this.paint());
-    this.audio.addEventListener('loadedmetadata', () => this.paint());
+    this.audio.addEventListener('timeupdate', () => { this.paint(); this.savePos(); });
+    this.audio.addEventListener('loadedmetadata', () => {
+      if (this.restoreAt > 0) {
+        const d = this.audio.duration;
+        const to = d && isFinite(d) ? Math.min(this.restoreAt, Math.max(0, d - 1.5)) : this.restoreAt;
+        try { this.audio.currentTime = to; } catch { /* 아직 길이를 모르면 그냥 처음부터 */ }
+        this.restoreAt = 0;
+      }
+      this.paint();
+    });
     this.audio.addEventListener('ended', () => this.next());
     this.audio.addEventListener('error', () => {
       const msg = this.dock?.querySelector('.dock-error');
@@ -34,18 +42,37 @@ export const player = {
       this.tick = setInterval(() => listening.add(1), 1000);
       this.paint();
     });
-    this.audio.addEventListener('pause', () => { if (this.tick) { clearInterval(this.tick); this.tick = 0; } this.paint(); });
+    this.audio.addEventListener('pause', () => { if (this.tick) { clearInterval(this.tick); this.tick = 0; } this.savePos(); this.paint(); });
   },
 
+  keyOf(book) { return `lv:${(book && (book.librivoxId || book.gutenbergId)) || (book && book.title) || ''}`; },
+
+  /* 이어 듣기 — 지난번에 멈춘 장과 초에서 시작한다 */
   open(book) {
     this.ensure();
     this.book = book;
-    this.index = 0;
+    const pos = audioPos.get(this.keyOf(book));
+    const chars = (book.chapters || []).length;
+    this.index = pos && pos.i >= 0 && pos.i < chars ? pos.i : 0;
+    this.restoreAt = pos && this.index === pos.i ? Number(pos.t) || 0 : 0;
     this.build();
-    this.load(0, true);
+    this.load(this.index, true);
+  },
+
+  savePos() {
+    if (!this.book || !this.audio || !this.audio.src) return;
+    const now = Date.now();
+    if (this._lastSave && now - this._lastSave < 4000) return;
+    this._lastSave = now;
+    audioPos.set(this.keyOf(this.book), {
+      i: this.index, t: Math.round(this.audio.currentTime || 0),
+      title: this.book.title || '', gid: this.book.gutenbergId || 0,
+      dur: Math.round(this.audio.duration || 0), ch: (this.chapters()[this.index] && this.chapters()[this.index].title) || '',
+    });
   },
 
   close() {
+    this.savePos();
     if (this.tick) { clearInterval(this.tick); this.tick = 0; }
     if (this.audio) { this.audio.pause(); this.audio.removeAttribute('src'); this.audio.load(); }
     if (this.dock) { this.dock.remove(); this.dock = null; }
@@ -77,6 +104,7 @@ export const player = {
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14l10-7L6 5Z"/><path d="M18 5v14"/></svg>
           </button>
           <span class="dock-time"><span class="cur">0:00</span> / <span class="dur">0:00</span></span>
+          <a class="dock-text" href="#/hub" aria-label="${t('audio.toText')}" title="${t('audio.toText')}">${t('audio.textLink')}</a>
           <label class="dock-speed">
             <span class="sr-only">${t('audio.speed')}</span>
             <select data-p="rate" aria-label="${t('audio.speed')}">
@@ -134,7 +162,9 @@ export const player = {
   load(i, autoplay) {
     const list = this.chapters();
     if (!list.length) return;
+    if (this.audio && this.audio.src) this.savePos();
     this.index = Math.max(0, Math.min(list.length - 1, i));
+    if (!this.restoreAt) this.restoreAt = 0;
     const ch = list[this.index];
     this.audio.src = ch.url;
     this.audio.playbackRate = this.rate;
@@ -184,6 +214,12 @@ export const player = {
       play.innerHTML = paused
         ? '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7V5Z"/></svg>'
         : '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
+    }
+    const toText = q('.dock-text');
+    if (toText) {
+      const gid = this.book && this.book.gutenbergId ? Number(this.book.gutenbergId) : 0;
+      if (gid) { toText.href = `#/read?id=${gid}&ch=${this.index}`; toText.hidden = false; }
+      else toText.hidden = true;
     }
     const err = q('.dock-error');
     if (err && this.audio.src && !err.textContent) err.textContent = '';

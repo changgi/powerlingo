@@ -61,6 +61,64 @@ export const progress = {
   },
 };
 
+
+/* ── 복습 기록 ───────────────────────────────────────────────────────────
+   단어별 상자(box)는 '몇 번 연속 맞혔는지'를 센다. 상자가 높을수록 잘 아는 단어다.
+   라운드·정답·최고 연속은 기기 안에만 남는다. */
+export const review = {
+  all() {
+    const v = read('review', {});
+    return { srs: {}, best: 0, rounds: 0, right: 0, wrong: 0, known: {}, at: '', ...v };
+  },
+  srs(key) { return this.all().srs[key] || null; },
+  mark(key, ok) {
+    const all = this.all();
+    const cur = all.srs[key] || { box: 0, right: 0, wrong: 0 };
+    if (ok) { cur.right += 1; cur.box = Math.min(3, (cur.box || 0) + 1); }
+    else { cur.wrong += 1; cur.box = 0; }
+    cur.at = Date.now();
+    all.srs[key] = cur;
+    all.rounds += 1;
+    if (ok) all.right += 1; else all.wrong += 1;
+    all.at = new Date().toISOString();
+    const keys = Object.keys(all.srs);
+    if (keys.length > 2000) for (const k of keys.slice(0, 200)) delete all.srs[k];
+    write('review', all);
+    return cur;
+  },
+  setBest(n) {
+    const all = this.all();
+    if (n > (all.best || 0)) { all.best = n; write('review', all); return n; }
+    return all.best || 0;
+  },
+  known(key, on = true) {
+    const all = this.all();
+    if (on) all.known[key] = Date.now(); else delete all.known[key];
+    write('review', all);
+  },
+  countKnown() { return Object.keys(this.all().known).length; },
+  reset() { const all = this.all(); all.srs = {}; all.best = 0; all.rounds = 0; all.right = 0; all.wrong = 0; all.known = {}; write('review', all); },
+};
+
+/* ── 오디오 이어 듣기 ─────────────────────────────────────────────────────
+   책·장·초를 적어 두었다가 다음에 그 자리에서 시작한다. */
+export const audioPos = {
+  all() { return read('audio', {}); },
+  get(key) { return this.all()[key] || null; },
+  set(key, patch) {
+    const all = this.all();
+    const cur = { ...(all[key] || {}), ...patch, at: Date.now() };
+    if (!(cur.t >= 0)) cur.t = 0;
+    all[key] = cur;
+    const keys = Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0)).slice(0, 80);
+    const trimmed = {};
+    for (const k of keys) trimmed[k] = all[k];
+    write('audio', trimmed);
+    return cur;
+  },
+  clear(key) { const all = this.all(); delete all[key]; write('audio', all); },
+};
+
 /* ── 단어 해설 기억 ──────────────────────────────────────────────────────
    한 번 찾은 단어는 다시 사전에 묻지 않는다. 공개 API 를 아껴 쓰고, 응답이 늦을 때도 바로 뜨게 한다. */
 export const lexicon = {

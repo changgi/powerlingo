@@ -3,7 +3,7 @@
    · 문장 해설은 규칙으로 계산한다: 문장 종류·시제·태·연결어·구문 패턴.
    · 규칙 기반이라는 사실을 화면에 밝힌다(i18n panel.ruleBased). */
 
-import { GLOSS_RAW, GRAMMAR_RAW, PATTERNS, POS_LABEL, EN_POS } from './data-gloss.js';
+import { GLOSS_RAW, GRAMMAR_RAW, PHRASE_RAW, PATTERNS, POS_LABEL, EN_POS } from './data-gloss.js';
 
 const parseLines = (raw, four) => {
   const out = new Map();
@@ -31,6 +31,51 @@ const parseLines = (raw, four) => {
 
 export const GLOSS = parseLines(GLOSS_RAW, false);
 export const GRAMMAR = parseLines(GRAMMAR_RAW, true);
+
+/* ── 숙어·구동사 ──────────────────────────────────────────────────────────
+   'give up'처럼 두 낱말이 굳어져 뜻이 바뀌는 표현. 낱말 하나짜리 사전으로는 잡히지 않아
+   따로 찾아 문장 해설의 핵심 어구와 본문 밑줄에 쓴다. 긴 표현을 먼저 맞춘다. */
+const phrasePattern = (p) => `(?<![A-Za-z])${p.trim().split(/ +/).join(' +')}(?![A-Za-z])`;
+export const PHRASES = (() => {
+  const list = [];
+  for (const line of PHRASE_RAW.split(String.fromCharCode(10))) {
+    const s = line.trim();
+    if (!s) continue;
+    const [p, ko, note] = s.split('|');
+    if (!p || !ko) continue;
+    const phrase = p.trim();
+    list.push({
+      p: phrase, ko: ko.trim(), note: (note || '').trim(),
+      key: phrase.toLowerCase().replace(/ +/g, ' '),
+      re: new RegExp(phrasePattern(phrase), 'i'),
+    });
+  }
+  return list;
+})();
+const PHRASE_MAP = new Map(PHRASES.map(x => [x.key, x]));
+const PHRASE_ALL = PHRASES.length
+  ? new RegExp(PHRASES.map(x => phrasePattern(x.p)).sort((a, b) => b.length - a.length).join('|'), 'gi')
+  : null;
+
+/* 문장 안에서 찾은 숙어 — 위치(at~end)까지 돌려준다 */
+export function findPhrases(text) {
+  if (!PHRASE_ALL) return [];
+  const s = String(text || '');
+  const out = [];
+  PHRASE_ALL.lastIndex = 0;
+  let m;
+  while ((m = PHRASE_ALL.exec(s))) {
+    const e = PHRASE_MAP.get(m[0].toLowerCase().replace(/ +/g, ' '));
+    if (e) out.push({ p: m[0], ko: e.ko, note: e.note, at: m.index, end: m.index + m[0].length });
+    if (m.index === PHRASE_ALL.lastIndex) PHRASE_ALL.lastIndex += 1;
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+export const phraseRanges = (text) => findPhrases(text).map(f => [f.at, f.end]);
+
+export const isPhrase = (text) => PHRASES.some(x => x.re.test(String(text || '')));
 
 /* 불규칙 활용 — 원형을 찾지 못하면 뜻이 안 나오므로 손으로 적어 둔다 */
 const IRREGULAR = {
@@ -176,11 +221,12 @@ export function analyzeSentence(sentence) {
   const relative = RELATIVES.some(r => lower.includes(r) && lower.indexOf(r) > 1);
 
   const patterns = PATTERNS.filter(p => p.re.test(text)).slice(0, 3);
+  const phrases = findPhrases(text).slice(0, 3);
 
   return {
     text, words: words.length, type, tense, passive, negation,
     pastPerfect, progressive, conditionalWould, relative,
-    connectors: connectors.slice(0, 3), modals, patterns,
+    connectors: connectors.slice(0, 3), modals, patterns, phrases,
   };
 }
 

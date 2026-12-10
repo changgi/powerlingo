@@ -1575,6 +1575,360 @@ yes|감|그래
 yesterday|부|어제
 yet|부|아직
 young|형|젊은
+get|동|얻다, 손에 넣다; (상태가) 되다
+arrive|동|도착하다
+return|동|돌아가다, 돌려주다; 명 반환
+climb|동|오르다, 기어오르다
+notice|동|알아차리다; 명 주의, 공고
+cry|동|울다, 외치다; 명 외침
+agree|동|동의하다, 의견이 맞다
+choose|동|고르다, 선택하다
+enjoy|동|즐기다
+believe|동|믿다, ~라고 생각하다
+lend|동|빌려주다
+burn|동|태우다, 타다
+cause|동|일으키다; 명 원인, 이유
+check|동|확인하다, 막다; 명 확인
+collect|동|모으다, 수집하다
+cover|동|덮다, 다루다; 명 덮개, 표지
+cross|동|건너다; 형 화난
+discuss|동|논의하다
+dress|동|옷을 입다; 명 옷, 드레스
+earn|동|벌다, 얻다
+fix|동|고치다, 고정하다
+greet|동|인사하다, 맞이하다
+hang|동|걸다, 매달다
+hurt|동|다치게 하다, 아프다
+include|동|포함하다
+join|동|참여하다, 잇다
+jump|동|뛰다; 명 도약
+kick|동|차다
+lock|동|잠그다; 명 자물쇠
+marry|동|결혼하다, 시집·장가가다
+mention|동|언급하다; 명 언급
+pack|동|싸다, 포장하다; 명 꾸러미
+paint|동|그리다, 칠하다; 명 물감, 페인트
+pass|동|지나가다, 건네다; 명 통행증
+pick|동|고르다, 따다
+plan|동|계획하다; 명 계획
+plant|동|심다; 명 식물, 공장
+repair|동|수리하다; 명 수리
+rise|동|오르다, 일어나다; 명 상승
+roll|동|굴리다, 구르다; 명 두루마리, 명단
+rub|동|문지르다, 비비다
+shake|동|흔들다, 떨다
+sign|동|서명하다; 명 표시, 신호
+swim|동|헤엄치다
+train|동|훈련하다; 명 기차, 열차
+travel|동|여행하다; 명 여행
+visit|동|방문하다; 명 방문
+however|부|그러나, 아무리 ~해도
+something|대|무엇인가, 어떤 것
+anything|대|무엇이든, 아무것도
+everything|대|모든 것
+anybody|대|누구든, 아무도
+everybody|대|모든 사람
+nobody|대|아무도 (~않다)
+anyone|대|누구든, 아무도
+everyone|대|모든 사람
+someone|대|누군가
+else|부|그 밖에, 다른
+able|형|~할 수 있는
+possible|형|가능한
+impossible|형|불가능한
+really|부|정말로, 실제로
+probably|부|아마도
+certainly|부|틀림없이, 물론
+exactly|부|정확히, 바로
+twice|부|두 번
+except|전|~을 제외하고
+besides|전·부|~ 외에; 게다가
+above|전·부|~ 위에, 위쪽에
+below|전·부|~ 아래에
+across|전·부|~을 가로질러, 건너편에
+along|전·부|~을 따라
+hardly|부|거의 ~않다
+merely|부|단지, 그저
+simply|부|단순히, 그저
+entirely|부|완전히
+absolutely|부|절대적으로, 완전히
+immediately|부|즉시
+suddenly|부|갑자기
+finally|부|마침내, 마지막으로
+especially|부|특히
+generally|부|일반적으로
+usually|부|보통, 대개
+sometimes|부|때때로
+forward|부·형|앞으로, 앞쪽의
+afterwards|부|그 뒤에, 나중에
+backward|부·형|뒤로, 뒤쪽의
+ahead|부|앞에, 앞서
+away|부|떨어져, 다른 곳으로
+abroad|부|해외에, 밖에
+anyway|부|어쨌든, 아무튼
+somehow|부|어찌어찌, 왠지
+meanwhile|부|그동안
+moreover|부|더구나, 게다가
+actually|부|실제로, 사실은
+surely|부|틀림없이
+nearly|부|거의
+barely|부|간신히, 겨우
+mostly|부|대부분
+lately|부|최근에
+rarely|부|좀처럼 ~않다
+maybe|부|아마도
+air|명|공기, 분위기
+arm|명|팔; 동 무장하다
+ball|명|공, 무도회
+bed|명|침대, 잠자리
+bill|명|청구서, 법안, 지폐
+bit|명|조각, 조금
+blood|명|피, 혈통
+boat|명|배, 보트
+bone|명|뼈
+bottom|명|바닥, 밑
+box|명|상자; 동 권투하다
+branch|명|가지, 지점
+breakfast|명|아침 식사
+breath|명|숨, 호흡
+bridge|명|다리, 다릿돌
+business|명|일, 사업, 용건
+capital|명|수도, 자본; 형 주요한
+care|명|돌봄, 걱정; 동 신경 쓰다
+case|명|경우, 사건, 상자
+church|명|교회
+circle|명|원, 모임
+class|명|학급, 계급, 종류
+clock|명|시계
+cloth|명|천, 헝겊
+cloud|명|구름
+coast|명|해안
+colour|명|색, 색깔; 동 물들이다
+company|명|회사, 동행, 일행
+corner|명|모서리, 구석
+cousin|명|사촌
+cup|명|잔, 컵
+curiosity|명|호기심, 진기한 것
+danger|명|위험
+death|명|죽음
+debt|명|빚, 부채
+decision|명|결정
+design|명|설계, 디자인; 동 설계하다
+desk|명|책상
+difficulty|명|어려움, 곤란
+dinner|명|저녁 식사, 정찬
+direction|명|방향, 지시
+doctor|명|의사, 박사
+dog|명|개
+dozen|명|한 다스(12개)
+ear|명|귀, 이삭
+edge|명|가장자리, 날
+effect|명|결과, 효과
+egg|명|달걀, 알
+energy|명|에너지, 기운
+engine|명|엔진, 기관
+event|명|사건, 행사
+example|명|예, 본보기
+fact|명|사실
+factory|명|공장
+failure|명|실패, 고장
+fall|명|가을; 동 떨어지다
+fame|명|명성
+farm|명|농장
+fashion|명|유행, 방식
+favour|명|호의, 은혜; 동 편들다
+feeling|명|느낌, 감정
+fish|명|물고기; 동 낚시하다
+forest|명|숲
+form|명|형태, 양식; 동 형성하다
+fruit|명|과일, 열매
+future|명|미래; 형 미래의
+game|명|경기, 놀이
+gentleman|명|신사
+gift|명|선물, 재능
+glass|명|유리, 잔
+god|명|신
+government|명|정부
+group|명|무리, 단체
+gun|명|총
+hair|명|머리카락, 털
+hall|명|홀, 복도, 회관
+happiness|명|행복
+hat|명|모자
+health|명|건강
+heat|명|열, 더위; 동 데우다
+hill|명|언덕
+history|명|역사
+hole|명|구멍
+holiday|명|휴일, 휴가
+honour|명|명예, 존경; 동 존경하다
+hospital|명|병원
+hotel|명|호텔
+human|형|인간의; 명 인간
+image|명|이미지, 모습
+importance|명|중요성
+information|명|정보
+ink|명|잉크
+insect|명|곤충
+interest|명|관심, 이자; 동 흥미를 끌다
+island|명|섬
+key|명|열쇠, 핵심; 형 중요한
+kiss|명|입맞춤; 동 입맞추다
+kitchen|명|부엌
+knee|명|무릎
+knife|명|칼
+knowledge|명|지식
+lake|명|호수
+lamp|명|등, 램프
+language|명|언어
+lawyer|명|변호사
+length|명|길이, 기간
+level|명|수준, 층; 형 평평한
+library|명|도서관
+lip|명|입술
+list|명|목록; 동 나열하다
+lord|명|영주, 귀족, 주인
+luck|명|운
+lunch|명|점심
+machine|명|기계
+madam|명|부인, 아가씨
+mail|명|우편, 편지; 동 우송하다
+map|명|지도
+market|명|시장
+meal|명|식사
+meaning|명|의미, 뜻
+meat|명|고기
+message|명|메시지, 전언
+metal|명|금속
+mirror|명|거울
+movement|명|움직임, 운동
+music|명|음악
+nation|명|국가, 민족
+neck|명|목
+newspaper|명|신문
+note|명|쪽지, 음, 주목; 동 주목하다
+nurse|명|간호사; 동 돌보다
+ocean|명|바다, 대양
+office|명|사무실, 직책
+officer|명|장교, 관리, 경관
+oil|명|기름; 동 기름을 치다
+party|명|모임, 정당, 일행
+past|명|과거; 형 지난; 전 ~을 지나
+path|명|길, 오솔길
+peace|명|평화, 평온
+pen|명|펜
+picture|명|그림, 사진
+piece|명|조각, 한 조각
+pocket|명|주머니
+point|명|점, 요점; 동 가리키다
+police|명|경찰
+pool|명|웅덩이, 수영장
+position|명|위치, 지위
+pound|명|파운드, 동물 보호소; 동 두드리다
+power|명|힘, 권력, 전력
+practice|명|연습, 관행
+present|형|현재의, 참석한; 명 선물
+president|명|대통령, 회장
+price|명|가격, 대가
+prize|명|상, 상품
+problem|명|문제
+process|명|과정, 절차
+public|형|공공의, 공개된; 명 대중
+quantity|명|양, 수량
+rate|명|비율, 속도; 동 평가하다
+record|명|기록, 음반; 동 기록하다
+relation|명|관계, 친척
+result|명|결과; 동 결과로 생기다
+rock|명|바위, 암석; 동 흔들다
+root|명|뿌리, 근원
+rope|명|밧줄
+rose|명|장미
+rule|명|규칙, 통치; 동 지배하다
+safety|명|안전
+sail|명|돛; 동 항해하다
+salt|명|소금
+sample|명|견본, 표본
+sand|명|모래
+satisfaction|명|만족
+school|명|학교
+science|명|과학
+season|명|계절, 시기
+seat|명|좌석; 동 앉히다
+sentence|명|문장, 형벌; 동 선고하다
+service|명|봉사, 서비스, 예배
+ship|명|배; 동 배에 싣다
+shirt|명|셔츠
+shoe|명|신발
+shop|명|가게; 동 물건을 사다
+shoulder|명|어깨; 동 떠맡다
+silver|명|은; 형 은색의
+size|명|크기, 치수
+skin|명|피부, 껍질
+smoke|명|연기; 동 담배를 피우다
+society|명|사회, 모임
+soldier|명|군인
+solution|명|해결책, 용액
+song|명|노래
+space|명|공간, 우주
+speed|명|속도; 동 서두르다
+spot|명|장소, 점, 얼룩
+staff|명|직원, 지팡이
+stage|명|무대, 단계
+stairs|명|계단
+stamp|명|우표, 도장; 동 발을 구르다
+station|명|역, 정류장, 방송국
+store|명|가게, 저장; 동 저장하다
+student|명|학생
+success|명|성공
+sugar|명|설탕
+table|명|탁자, 표
+tail|명|꼬리
+tax|명|세금; 동 세금을 매기다
+teacher|명|선생님
+team|명|팀, 한 조
+unit|명|단위, 부대
+value|명|가치; 동 평가하다
+vote|명|투표; 동 투표하다
+weight|명|무게, 중요성
+wheel|명|바퀴
+careful|형|조심스러운
+cheerful|형|쾌활한
+dangerous|형|위험한
+dirty|형|더러운
+distant|형|먼
+evident|형|분명한
+fair|형|공정한, 공평한; 명 장터
+foolish|형|어리석은
+foreign|형|외국의
+formal|형|격식 있는
+friendly|형|친절한
+grand|형|웅장한, 큰
+grateful|형|감사하는
+guilty|형|죄책감 있는, 유죄의
+horrible|형|끔찍한
+huge|형|거대한
+intelligent|형|지적인
+interesting|형|흥미로운
+lazy|형|게으른
+lucky|형|운 좋은
+modern|형|현대의
+natural|형|자연의, 당연한
+patient|형|참을성 있는; 명 환자
+perfect|형|완벽한
+powerful|형|강력한
+reasonable|형|합리적인
+remarkable|형|놀라운
+silent|형|조용한, 침묵의
+smooth|형|매끄러운
+soft|형|부드러운
+sufficient|형|충분한
+sweet|형|달콤한, 다정한
+thirsty|형|목마른
+tired|형|피곤한
+wealthy|형|부유한
+wet|형|젖은
+wooden|형|나무로 된
+worthy|형|가치 있는
 `;
 
 /* 기능어·문법어 해설 — 사전 뜻보다 '문장에서 하는 일'이 중요한 단어들 */
@@ -1709,6 +2063,70 @@ themselves|대|그들 자신|재귀대명사.
 `;
 
 /* 구문 패턴 — 선택한 구절/문장에 이 표현이 들어 있으면 따로 설명한다 */
+/* ── 숙어·구동사 ───────────────────────────────────────────────────────────
+   본문에서 두 낱말 이상이 굳어져 다른 뜻이 되는 표현. 형식  표현|뜻|해설.
+   낱말 단위 사전으로는 잡히지 않으므로 문장 해설의 '핵심 어구'와 본문 밑줄에 쓴다. */
+export const PHRASE_RAW = `
+give up|포기하다|'손에서 놓다'의 느낌. give up on ~은 '~을 단념하다'.
+give in|굴복하다|항복·양보. give away는 '나눠 주다·비밀을 누설하다'.
+give away|나눠 주다, 누설하다|값없이 주거나 숨긴 것을 드러내다.
+take off|벗다; 이륙하다|옷·신발을 벗을 때, 비행기가 뜰 때 둘 다.
+take after|닮다|가족을 닮았다고 할 때 쓴다.
+take care of|돌보다, 처리하다|사람·일을 맡아 보살피다.
+take part in|참가하다|모임·행사에 한몫으로 들어가다.
+look after|돌보다|사람·동물을 보살피다.
+look for|찾다|무언가를 찾고 있다.
+look forward to|기대하다|to 뒤에 명사나 -ing가 온다.
+look up|찾아보다|사전에서 낱말을 찾을 때. look up to는 '존경하다'.
+look into|조사하다|사건·문제를 들여다보다.
+come across|우연히 만나다|마주치다. come up with는 '생각해 내다'.
+come up with|생각해 내다|아이디어·계획을 떠올리다.
+come true|이루어지다|꿈·소망이 실제로 되다.
+get up|일어나다|침대에서 일어나다. get along with는 '사이좋게 지내다'.
+get along with|사이좋게 지내다|get on with와 같은 뜻.
+get rid of|없애다, 치우다|귀찮은 것을 처리하다.
+get over|극복하다|병·실망을 이겨 내다.
+go on|계속하다|계속 가다·계속하다. go over는 '검토하다'.
+go through|겪다; 훑어보다|고생을 겪거나 서류를 살피다.
+turn out|드러나다, 결국 ~이 되다|결과가 밝혀질 때 쓴다.
+turn down|거절하다; 줄이다|소리·불을 줄일 때도 쓴다.
+put off|미루다|연기하다. put up with는 '참다'.
+put up with|참다, 견디다|불편을 견뎌 내다.
+put on|입다, 착용하다|옷·모자. put out은 '불을 끄다'.
+put out|끄다, 내놓다|불·담배를 끄거나 손을 내밀다.
+bring up|기르다; 꺼내다|아이를 기르거나 화제를 꺼내다.
+break down|고장 나다|기계가 멈추거나 협상이 무너지다.
+break out|발생하다|전쟁·화재·질병이 터지다.
+carry out|수행하다|계획·명령을 실행하다.
+carry on|계속하다|carry on with ~.
+find out|알아내다|숨은 사실을 밝혀내다.
+figure out|이해하다, 풀어내다|생각 끝에 답을 얻다.
+work out|해결되다; 운동하다|잘 풀리거나 몸을 단련하다.
+run into|우연히 만나다|마주치다. run out of는 '다 떨어지다'.
+run out of|다 써버리다|~이 바닥나다.
+set up|세우다, 차리다|회사·장치를 마련하다.
+show up|나타나다|모습을 드러내다.
+sit down|앉다|자리에 앉다.
+stand up|일어서다|일어나다. stand for는 '나타내다'.
+wake up|깨다|잠에서 깨다.
+at once|즉시|곧바로. once again은 '한 번 더'.
+in vain|헛되이|보람 없이.
+by and by|머지않아|옛 문체의 '이윽고'.
+as a matter of fact|사실은|실은, 따지고 보면.
+in fact|사실은|실제로.
+of course|물론|당연히.
+at last|마침내|드디어.
+on purpose|일부러|고의로.
+by chance|우연히|어쩌다가.
+for the sake of|~을 위해|~을 위하여.
+no longer|더 이상 ~아니다|이제는 아니다.
+sooner or later|조만간|머지않아.
+all of a sudden|갑자기|돌연.
+make up for|만회하다|손실·잘못을 메우다.
+pay attention to|주의를 기울이다|to 뒤에 명사.
+be used to|~에 익숙하다|to 뒤에 -ing. used to(~하곤 했다)와 구별.
+`;
+
 export const PATTERNS = [
   { re: /\bas\s+\w+\s+as\b/i, ko: 'as ~ as : 동등 비교', en: 'as … as: equal comparison', note: { ko: '두 대상이 같은 정도임을 말한다. 사이에는 형용사·부사가 온다(as brave as a lion).', en: 'Two things at the same degree; an adjective or adverb sits in the middle.' } },
   { re: /\bnot\s+(only\s+)?\w+\s+but\s+(also\s+)?\b/i, ko: 'not only A but also B : A뿐 아니라 B도', en: 'not only A but also B', note: { ko: '뒤에 오는 B가 더 강조된다. 동사는 B에 맞춘다.', en: 'B carries the emphasis; the verb agrees with B.' } },

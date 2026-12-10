@@ -1,7 +1,7 @@
 /* sw.js — 서비스 워커. 앱으로 설치되게 하고, 인터넷이 없을 때도 마지막 화면(index.html)을 열어 준다
    · 페이지·아이콘·manifest만 캐시. /api 요청과 Supabase·ElevenLabs·AI 같은 다른 사이트 요청은 건드리지 않는다
    · 새 버전을 배포하면 다음 방문 때 새 파일을 받고 이전 캐시를 지운다 */
-const VERSION = 'mylingo-v1';
+const VERSION = 'mylingo-v2';
 const SHELL = ['/', '/index.html', '/manifest.json', '/favicon.ico', '/favicon-32x32.png', '/favicon-16x16.png', '/apple-touch-icon.png', '/android-chrome-192x192.png', '/android-chrome-512x512.png'];
 
 self.addEventListener('install', event => {

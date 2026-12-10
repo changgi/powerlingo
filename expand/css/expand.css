@@ -18,6 +18,7 @@
   --warn: #8A3E06;
   --warn-soft: #FDF0E4;
   --rose: #9F1239;
+  --rose-soft: #FBE9EE;
   --hl: #F1E6C4;
   --hl-2: #FCE8A6;
   --r: 16px;
@@ -40,6 +41,7 @@ html.rd-night {
   --accent: #9DB6FF;
   --accent-ink: #C7D5FF;
   --accent-soft: #232C45;
+  --rose-soft: #3A2029;
   --hl: rgba(255, 213, 102, .18);
   --hl-2: rgba(255, 213, 102, .34);
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 26px -16px rgba(0, 0, 0, .7);
@@ -540,6 +542,108 @@ mark { background: var(--hl-2); color: inherit; padding: 0 2px; border-radius: 3
 .foot-claim { margin: 0 0 6px; font-size: 15px; line-height: 1.6; color: var(--muted); }
 .foot-version { margin: 0 0 6px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .noscript { padding: 24px; text-align: center; }
+
+
+/* ── 복습(플래시카드·퀴즈) ───────────────────────────────────────────────── */
+.mode-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.mode-tab {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px;
+  border-radius: 999px; border: 1px solid transparent; font-size: 14.5px; font-weight: 600;
+  color: var(--ink-2); text-decoration: none;
+}
+.mode-tab:hover { background: var(--soft); color: var(--ink); }
+.mode-tab[aria-selected="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.review-body { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+.flash-wrap {
+  display: flex; flex-direction: column; gap: 14px; padding: 20px 22px 22px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow);
+}
+.flash-progress {
+  display: flex; justify-content: space-between; gap: 12px; margin: 0;
+  font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.flash-streak { color: var(--accent-ink); font-weight: 650; }
+.flash { display: block; min-height: 190px; }
+.flash-face { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; justify-content: center; min-height: 190px; }
+.flash-face.back { display: none; }
+.flash.flipped .front { display: none; }
+.flash.flipped .back { display: flex; }
+.flash-word-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.flash-word { font-family: var(--serif); font-size: clamp(30px, 6vw, 44px); line-height: 1.1; font-weight: 600; overflow-wrap: anywhere; }
+.flash-hint { margin: 0; }
+.flash-gloss { margin: 0; font-size: 20px; font-weight: 650; line-height: 1.5; }
+.flash-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.flash-acts .btn { flex: 1 1 140px; }
+.quiz { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px 22px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+.quiz-q { display: flex; flex-direction: column; gap: 10px; }
+.quiz-ask { margin: 0; font-size: 12.5px; letter-spacing: .06em; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+.quiz-word { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.quiz-word strong { font-family: var(--serif); font-size: clamp(27px, 5vw, 36px); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.opt {
+  min-height: 52px; padding: 10px 14px; text-align: left; font-size: 15px; line-height: 1.45;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.opt:hover:not([disabled]) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.opt[disabled] { opacity: 1; cursor: default; }
+.opt.correct { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); font-weight: 650; }
+.opt.wrong { border-color: var(--rose); background: var(--rose-soft); color: var(--rose); }
+.feedback { margin: 0; font-size: 15px; line-height: 1.5; font-weight: 600; }
+.feedback.ok { color: var(--ok); }
+.feedback.no { color: var(--rose); }
+.review-done {
+  display: flex; flex-direction: column; gap: 8px; padding: 24px 22px; background: var(--card);
+  border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow);
+}
+.review-done h2 { font-family: var(--serif); font-size: 24px; margin: 0; font-weight: 600; }
+.review-best { margin: 0; font-size: 14px; color: var(--accent-ink); font-weight: 650; }
+.empty-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 22px; background: var(--card);
+  border: 1px dashed var(--line); border-radius: var(--r);
+}
+.empty-card h2 { font-family: var(--serif); font-size: 21px; margin: 0; font-weight: 600; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; }
+
+/* 핵심 어구 — 본문은 점선 밑줄, 해설은 목록 */
+.prose .w.ph { text-decoration: underline dotted var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.quote .ph { text-decoration: underline dotted var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.phrase-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; background: var(--soft); border-radius: 10px; margin-bottom: 6px; }
+.phrase-item strong { font-size: 14px; }
+.phrase-item .phrase-ko { font-size: 13.5px; color: var(--ink-2); }
+.phrase-item p { margin: 2px 0 0; font-size: 12.5px; }
+.key-hint { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.dock-text { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 650; color: var(--ink-2); text-decoration: none; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.dock-text:hover { border-color: var(--accent); color: var(--accent-ink); }
+.dock-follow { font-size: 12px; color: var(--accent-ink); font-weight: 650; }
+@media (max-width: 860px) {
+  .review-body { max-width: none; }
+  .flash-wrap, .quiz { padding: 16px 14px 18px; }
+  .flash-face { min-height: 160px; }
+  .opts { grid-template-columns: 1fr; }
+}
+
+
+/* Standard Ebooks 카드 — 표지를 세우고 요약·분량을 붙인다 */
+.se-grid { grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); }
+.se-card { flex-direction: row; gap: 12px; align-items: flex-start; padding: 12px; }
+.se-cover {
+  flex: 0 0 92px; width: 92px; height: 138px; border-radius: 8px; overflow: hidden;
+  background: var(--soft); box-shadow: 0 1px 2px rgba(27, 27, 31, .12);
+}
+html.rd-night .se-cover { box-shadow: none; background: var(--line-2); }
+.se-cover.missing { display: none; }
+.se-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.se-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 auto; }
+.se-meta { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.words-review { gap: 6px; }
+.words-review:empty { display: none; }
+.resume-line { color: var(--accent-ink); font-weight: 600; }
+@media (max-width: 860px) {
+  .key-hint { display: none; }
+  .se-card { padding: 10px; gap: 10px; }
+  .se-cover { flex-basis: 76px; width: 76px; height: 114px; }
+}
 
 /* ── 좁은 화면 ─────────────────────────────────────────────────────────── */
 @media (max-width: 1080px) {
