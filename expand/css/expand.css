@@ -656,6 +656,7 @@ html.rd-night .se-cover { box-shadow: none; background: var(--line-2); }
   .topbar-inner { padding: 6px 16px; gap: 10px; }
   .brand-sub { display: none; }
   .nav { order: 3; width: 100%; padding-bottom: 4px; flex-wrap: wrap; overflow-x: visible; row-gap: 2px; }
+  .topbar { background: var(--paper); backdrop-filter: none; }
   .nav a { padding: 0 11px; font-size: 13.5px; }
   #main { padding: 18px 16px 60px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
