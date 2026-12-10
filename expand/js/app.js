@@ -130,6 +130,18 @@ const toggleLang = () => {
   setLang(next);
   settings.set({ lang: next });
   paintChrome();
+  if (currentView === 'read') {
+    // 읽던 자리를 잃지 않도록 다시 불러오지 않고 글자만 갈아 끼운다
+    reader.paintBar();
+    if (!reader.$panel?.hidden) {
+      if (reader.tab === 'sentence' && reader.cur) reader.renderSentencePanel();
+      else if (reader.cur) reader.renderWordPanel();
+      else reader.renderEmptyPanel();
+    }
+    const more = document.querySelector('#readerMore .btn');
+    if (more) more.textContent = t('reader.loadMore');
+    return;
+  }
   render();
 };
 

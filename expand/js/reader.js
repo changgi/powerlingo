@@ -87,6 +87,7 @@ export const reader = {
     this.paintBar();
     this.renderNext(true);
     this.restore();
+    setTimeout(() => this.updateProgress(), 300);
     if (window.matchMedia('(min-width: 861px)').matches) {
       this.openPanel('word');
       this.renderEmptyPanel();
@@ -95,6 +96,7 @@ export const reader = {
 
   unmount() {
     this.token += 1;
+    if (this._onScroll) { window.removeEventListener('scroll', this._onScroll); this._onScroll = null; }
     if (this.observer) { this.observer.disconnect(); this.observer = null; }
     if (this.scrollTimer) { clearTimeout(this.scrollTimer); this.scrollTimer = 0; }
     if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = 0; }
@@ -161,7 +163,8 @@ export const reader = {
 
     wrap.addEventListener('click', (e) => this.onClick(e));
     text.addEventListener('click', (e) => this.onWordClick(e));
-    wrap.addEventListener('scroll', () => this.onScroll(), { passive: true });
+    this._onScroll = () => this.onScroll();
+    window.addEventListener('scroll', this._onScroll, { passive: true });
     return wrap;
   },
 
@@ -279,6 +282,8 @@ export const reader = {
       if (b.length < 2) continue;
       if (/^[*=~_\-—\s]{3,}$/.test(b)) continue;                 // 장식용 구분선
       if (/^\[[^\]]{0,40}\]$/.test(b)) continue;                  // [Illustration] 같은 표지 표시
+      // 목차가 한 문단으로 뭉친 덩어리(CHAPTER I. … CHAPTER II. …)는 본문에서 뺀다 — 목차는 따로 보여 준다
+      if (b.length > 400 && (b.match(/\b(chapter|book|part|canto|act|scene|stave)\s+([ivxlcdm]+|\d+)\b/gi) || []).length >= 3) continue;
       if (/^(produced by|updated editions will|end of (the|this) project gutenberg)/i.test(b)) continue;
       paras.push(b);
     }
@@ -819,11 +824,16 @@ export const reader = {
 
   updateProgress() {
     if (!this.root || !this.paras.length) return;
-    const p = this.$text.querySelector('p[data-pi]');
-    if (!p) return;
-    const rect = this.$text.getBoundingClientRect();
-    const seen = document.documentElement.clientHeight - rect.top;
-    const pct = Math.min(100, Math.max(0, Math.round((seen / Math.max(1, rect.height)) * 100)));
+    /* 진도는 '지금 화면 맨 위에 있는 문단'이 전체 문단 중 어디인지로 센다.
+       아직 덜 그린 대목이 있어도 숫자가 뒤로 가지 않는다. */
+    const nodes = this.$text.querySelectorAll('p[data-pi]');
+    let pi = 0;
+    for (const node of nodes) {
+      const r = node.getBoundingClientRect();
+      if (r.bottom > 120) { pi = Number(node.dataset.pi); break; }
+      pi = Number(node.dataset.pi);
+    }
+    const pct = Math.min(100, Math.max(1, Math.round(((pi + 1) / this.paras.length) * 100)));
     const fill = this.root.querySelector('#rdFill');
     const num = this.root.querySelector('#rdPct');
     if (fill) fill.style.transform = `scaleX(${pct / 100})`;
@@ -832,12 +842,11 @@ export const reader = {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
       this.saveTimer = 0;
-      const visible = Array.from(this.$text.querySelectorAll('p[data-pi]')).find(el2 => {
-        const r = el2.getBoundingClientRect();
-        return r.bottom > 80;
+      const prev = progress.get(this.book.id);
+      progress.set(this.book.id, {
+        pct: Math.max(pct, prev?.pct || 0), para: pi,
+        title: this.book.title, ko: this.book.ko || '', opened: true,
       });
-      const para = visible ? Number(visible.dataset.pi) : 0;
-      progress.set(this.book.id, { pct: Math.max(pct, progress.get(this.book.id)?.pct || 0), para, title: this.book.title, ko: this.book.ko || '', opened: true });
     }, 900);
   },
 

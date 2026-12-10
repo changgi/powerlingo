@@ -108,7 +108,8 @@ function resultCard(r) {
 
   const body = el('div', 'book-body');
   body.appendChild(el('h3', 'book-title', r.title));
-  body.appendChild(el('span', 'book-sub', (r.authors || []).join(', ') || '—'));
+  const author = (r.authors || []).join(', ');
+  if (author) body.appendChild(el('span', 'book-sub', author));
   const meta = [r.downloads ? `${Number(r.downloads).toLocaleString(lang() === 'ko' ? 'ko-KR' : 'en-US')} ↓` : '', r.subjects?.[0] || ''].filter(Boolean).join(' · ');
   if (meta) body.appendChild(el('span', 'book-meta', meta));
   const acts = el('div', 'book-acts');
