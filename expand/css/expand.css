@@ -804,3 +804,11 @@ html.rd-night .se-cover { box-shadow: none; background: var(--line-2); }
   .rd-toast { left: 12px; right: 12px; bottom: calc(12px + var(--dock-h)); max-width: none; padding: 6px 6px 6px 12px; }
   .rd-toast-text { font-size: 12.5px; }
 }
+
+/* 좁은 화면 단어장 — 검색칸이 flex-basis(220px) 때문에 세로로 늘어나던 것 고정 */
+@media (max-width: 520px) {
+  .words-bar { flex-direction: column; align-items: stretch; }
+  .words-bar input { flex: 0 0 auto; width: 100%; min-height: 44px; }
+  .words-bar .words-review { width: 100%; }
+  .words-count { font-size: 13.5px; }
+}
