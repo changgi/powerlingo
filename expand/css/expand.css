@@ -726,7 +726,7 @@ html.rd-night .se-cover { box-shadow: none; background: var(--line-2); }
 .mini[disabled] { opacity: .45; pointer-events: none; }
 
 /* 범위 필터 · SRS 배지 */
-.srs-filters { margin-top: 2px; }
+.srs-filters { margin: 2px 0 4px; }
 .srs-badge {
   display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
   font-size: 11px; font-weight: 650; vertical-align: 1px;
