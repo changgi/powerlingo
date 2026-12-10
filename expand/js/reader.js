@@ -499,7 +499,7 @@ export const reader = {
     }
     if (d.note) {
       const box = el('div', 'note-box');
-      box.innerHTML = `<strong>${t('panel.meaning')}</strong><p></p>`;
+      box.innerHTML = `<strong>${d.grammar ? t('panel.grammar') : t('panel.note')}</strong><p></p>`;
       box.querySelector('p').textContent = d.note;
       card.appendChild(box);
     }

@@ -111,6 +111,8 @@ export const DICT = {
   'panel.emptyTitle': { ko: '단어를 탭해 보세요', en: 'Tap a word' },
   'panel.emptyBody': { ko: '품사·뜻·발음·예문과 이 문장에서의 쓰임이 여기에 뜹니다.', en: 'Part of speech, meaning, pronunciation, examples and how it works in this sentence.' },
   'panel.meaning': { ko: '뜻', en: 'Meaning' },
+  'panel.grammar': { ko: '문법', en: 'Grammar' },
+  'panel.note': { ko: '해설', en: 'Note' },
   'panel.english': { ko: '영어 정의', en: 'Definition' },
   'panel.example': { ko: '예문', en: 'Examples' },
   'panel.context': { ko: '이 문장에서', en: 'In this sentence' },
