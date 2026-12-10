@@ -812,3 +812,8 @@ html.rd-night .se-cover { box-shadow: none; background: var(--line-2); }
   .words-bar .words-review { width: 100%; }
   .words-count { font-size: 13.5px; }
 }
+
+/* 좁은 화면 오디오 독 — 뒤 본문 글자가 비쳐 보이지 않게 불투명하게 */
+@media (max-width: 860px) {
+  .dock { background: var(--card); backdrop-filter: none; }
+}
