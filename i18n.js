@@ -108,18 +108,31 @@
 "화장실이 어디에요?": "Where is the restroom?",
 "확인": "OK",
 "힌트": "Hint",
-"🎤 랜덤 스피킹": "🎤 Random speaking",
-"🎲 랜덤 딕테이션": "🎲 Random dictation",
-"📜 옛 표현": "📜 Old expressions",
-"🔁 랜덤 쉐도잉": "🔁 Random shadowing",
-"🔥 자주 씀": "🔥 Often used"
+"랜덤 스피킹": "Random speaking",
+"랜덤 딕테이션": "Random dictation",
+"옛 표현": "Old expressions",
+"랜덤 쉐도잉": "Random shadowing",
+"자주 씀": "Often used","원서 서재 · 확장판 v3.0.0": "Classics reader · v3.0.0","전시장 218점": "Portfolio · 218 works","구조도 3장": "Architecture · 3 sheets","관련 링크": "Related links"
 };
   var RULES = [["^(\\d+)개$", "g", "$1 items"], ["Supabase 연결됨 · 표현 (\\d+)개", "g", "Supabase connected · $1 expressions"], ["^표현 (\\d+)개$", "g", "$1 expressions"], ["^저장된 표현 (\\d+)개$", "g", "$1 saved expressions"], ["^복습 (\\d+)$", "g", "Review $1"], ["^연습 (\\d+)$", "g", "Practice $1"], ["^재생 (\\d+)$", "g", "Played $1"], ["^(\\d+)/(\\d+) 추가$", "g", "Added $1/$2"], ["^(\\d+)/(\\d+)$", "g", "$1/$2"], ["용어 (\\d+)개", "g", "$1 terms"]];
   var TITLE_EN = "MyLingo — Changgi's work English phrasebook";
-  var SITE_CSS = "\nhtml[lang=\"en\"] .card .en{font-family:inherit}\n\nhtml[lang=\"en\"] #btnSettings{min-width:44px}\nhtml[lang=\"en\"] #chips .chip{min-width:44px}\n";
+  var SITE_CSS = [
+    'html[lang="en"] .card .en{font-family:inherit}',
+    'html[lang="en"] #btnSettings{min-width:44px}',
+    'html[lang="en"] #chips .chip{min-width:44px}',
+    /* KO/EN — 화면을 덮는 떠 있는 알약 대신 꼬리말의 한 컨트롤 */
+    '#lang-switch{position:static;order:4;background:transparent;border-color:var(--line,#E5E7EB);' +
+      'box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:8px;padding:0;margin:0 0 0 12px}',
+    '#lang-switch a{min-width:34px;height:32px;border-radius:8px;font-weight:600;letter-spacing:.06em;color:var(--muted,#6B7280)}',
+    '#lang-switch a[aria-current="true"]{background:transparent;color:var(--text,#111827);text-decoration:underline;' +
+      'text-underline-offset:3px;text-decoration-thickness:1px}',
+    '#lang-switch a:hover{background:var(--soft,#F3F4F6);color:var(--text,#111827)}',
+    '@media (max-width:640px){#lang-switch{order:3;margin-left:auto}#lang-switch a{min-width:44px;height:44px}}',
+  ].join('\n');
 
   var KO = /[\uac00-\ud7af]/;
   var script = document.currentScript || document.querySelector('script[src*="i18n.js"]');
+  var SLOT = (script && script.dataset && script.dataset.slot) || '';
   var theme = (script && script.dataset && script.dataset.theme) || 'dark';
   var useBlocks = !(script && script.dataset && script.dataset.blocks === 'off');
   // Server-rendered React (Next.js) hydrates on load; touching the DOM before that
@@ -296,7 +309,11 @@
       '<a href="' + hrefFor('ko').replace(/"/g, '%22') + '" lang="ko" hreflang="ko"' + (isEN ? '' : ' aria-current="true"') + '>KO</a>' +
       '<span class="ls-sep" aria-hidden="true"></span>' +
       '<a href="' + hrefFor('en').replace(/"/g, '%22') + '" lang="en" hreflang="en"' + (isEN ? ' aria-current="true"' : '') + '>EN</a>';
-    document.body.appendChild(box);
+    /* 페이지 머리에 자리가 있으면 그 안에 — 화면을 덮는 떠 있는 알약 대신 헤더의 한 버튼으로 */
+    var host = null;
+    if (SLOT) { try { host = document.querySelector(SLOT); } catch (e) { host = null; } }
+    if (host) host.appendChild(box);
+    else document.body.appendChild(box);
   }
 
   function start() {

@@ -25,7 +25,7 @@
 <style>
 /* ── 디자인 토큰 (requirements.md 2.5절) ── */
 :root{
-  --bg:#FFFFFF; --text:#111827; --muted:#6B7280; --faint:#9CA3AF; --line:#E5E7EB; --soft:#F3F4F6; --panel:#FAFAFA;
+  --bg:#FFFFFF; --text:#111827; --muted:#5A6472; --faint:#6B7280; --line:#E5E7EB; --soft:#F3F4F6; --panel:#FAFAFA;
   --c1:#1D4ED8; --c2:#047857; --c3:#B45309; --c4:#7C3AED; --c5:#0F766E;
   --ok:#047857; --ok-bg:#ECFDF5; --bad:#B91C1C; --bad-bg:#FEF2F2; --warn:#B45309; --warn-bg:#FFFBEB; --hl:#FEF3C7;
   --r:10px;
@@ -44,13 +44,21 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 svg.i.f{fill:currentColor;stroke:none}
 svg.i.rec{fill:#DC2626;stroke:none}
 .faint{color:var(--faint)}
-.app{max-width:640px;margin:0 auto;padding:0 16px 96px}
-.site-foot{margin:28px 0 0;padding:14px 2px 0;min-height:44px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;line-height:1.7;display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;align-items:center}
-.site-foot a{color:var(--muted);text-decoration:none;border-bottom:1px solid var(--line);display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
-.site-foot a:hover{color:var(--c1);border-bottom-color:var(--c1)}
+.app{max-width:640px;margin:0 auto;padding:0 16px 96px;position:relative;z-index:1}
+.site-foot{margin:28px 0 0;padding:14px 2px 0;min-height:44px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;line-height:1.7;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center}
+.site-foot .foot-links{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:0 12px;margin-bottom:2px}
+.site-foot .foot-copy{order:1}
+.site-foot .foot-stack{order:2;margin-left:auto;color:var(--faint)}
+.site-foot .foot-links a{color:var(--muted);text-decoration:none;border-bottom:1px solid transparent;display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
+.site-foot .foot-links a:hover{color:var(--c1);border-bottom-color:var(--c1)}
+@media (max-width:640px){.site-foot .foot-stack{order:4;flex-basis:100%;margin-left:0}}
+.lang-slot{display:inline-flex;align-items:center}
 
 /* ── 노트 테마 (설정에서 켜고 끔) ── */
-body.note{background:#FBF8F1 url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+body.note{background:#FBF8F1; --muted:#5B5245; --faint:#6E675C}
+/* 종이 결 — 본문 뒤에 깔지 않고 화면 위에 얇게 덮는다(글자 대비 계산을 흐리지 않게) */
+body.note .grain{display:block;position:fixed;inset:0;z-index:0;pointer-events:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.grain{display:none}
 body.note .header h1{font-family:'Gaegu','Nanum Pen Script',cursive;font-size:29px;letter-spacing:0}
 body.note .header h1 small{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 body.note .card .en,body.note .p-target.en,body.note .reveal.en,body.note .bubble .b-en{font-family:'Nanum Myeongjo',Georgia,'Times New Roman',serif}
@@ -151,7 +159,10 @@ body.note .sync{color:#5B5245}
 .search.has-text .clear{display:inline-flex}
 .chips{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:none;height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--line);font-size:13px;color:var(--muted);white-space:nowrap;background:#fff}
+@media (min-width:641px){.chips{flex-wrap:wrap;overflow:visible;row-gap:8px}}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--line);font-size:13px;color:var(--muted);white-space:nowrap;background:#fff}
+.chip svg{width:14px;height:14px;opacity:.75}
+.chip.action svg{opacity:1}
 .chip[aria-pressed=true]{background:var(--text);color:#fff;border-color:var(--text)}
 .chip.action{color:var(--text);border-style:dashed;margin-left:4px}
 .chip .n{opacity:.6;margin-left:4px;font-size:12px}
@@ -353,7 +364,7 @@ textarea.p-input{width:100%;margin-top:12px;border:1px solid var(--line);border-
 @media (max-width:640px){
   .app button,.app a[href],.app select,.app input,.app textarea{min-height:44px}
   .icon-btn,.search .clear,.card-actions .icon-btn{width:44px;height:44px}
-  .site-foot a{min-width:44px;justify-content:center}
+  .site-foot .foot-links a{min-width:44px;justify-content:center}
 }
 </style>
 
@@ -374,6 +385,7 @@ textarea.p-input{width:100%;margin-top:12px;border:1px solid var(--line);border-
 <meta property="og:description" content="업무에서 쓰는 영어 표현을 모아 두고 틈틈이 복습하는 나만의 단어장">
 </head>
 <body>
+<div class="grain" aria-hidden="true"></div>
 <div class="app">
   <header class="header">
     <h1>창기창기의 마이링고<small>업무 영어 표현을 모아 두고 틈틈이 복습하는 단어장</small></h1>
@@ -397,9 +409,9 @@ textarea.p-input{width:100%;margin-top:12px;border:1px solid var(--line);border-
     <div class="row">
       <h3 class="sr-only">사용 빈도</h3>
       <div class="seg" role="group" aria-label="사용 빈도" id="segCurrency">
-        <button type="button" data-v="common" aria-pressed="false">🔥 자주 씀</button>
+        <button type="button" data-v="common" aria-pressed="false">자주 씀</button>
         <button type="button" data-v="neutral" aria-pressed="true">보통</button>
-        <button type="button" data-v="dated" aria-pressed="false">📜 옛 표현</button>
+        <button type="button" data-v="dated" aria-pressed="false">옛 표현</button>
       </div>
       <button type="button" class="btn btn-primary" id="btnAdd" disabled>추가</button>
     </div>
@@ -415,12 +427,12 @@ textarea.p-input{width:100%;margin-top:12px;border:1px solid var(--line);border-
     </div>
     <div class="chips" id="chips" role="group" aria-label="필터">
       <button type="button" class="chip" data-f="all" aria-pressed="true">전체<span class="n"></span></button>
-      <button type="button" class="chip" data-f="common" aria-pressed="false">🔥 자주 씀<span class="n"></span></button>
-      <button type="button" class="chip" data-f="dated" aria-pressed="false">📜 옛 표현<span class="n"></span></button>
+      <button type="button" class="chip" data-f="common" aria-pressed="false">자주 씀<span class="n"></span></button>
+      <button type="button" class="chip" data-f="dated" aria-pressed="false">옛 표현<span class="n"></span></button>
       <button type="button" class="chip" data-f="stale" aria-pressed="false">오래 안 본 표현<span class="n"></span></button>
-      <button type="button" class="chip action" id="btnRandom">🎲 랜덤 딕테이션</button>
-      <button type="button" class="chip action" id="btnRandomSpeaking">🎤 랜덤 스피킹</button>
-      <button type="button" class="chip action" id="btnRandomShadow">🔁 랜덤 쉐도잉</button>
+      <button type="button" class="chip action" id="btnRandom"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg> 랜덤 딕테이션</button>
+      <button type="button" class="chip action" id="btnRandomSpeaking"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> 랜덤 스피킹</button>
+      <button type="button" class="chip action" id="btnRandomShadow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg> 랜덤 쉐도잉</button>
     </div>
   </section>
 
@@ -428,13 +440,16 @@ textarea.p-input{width:100%;margin-top:12px;border:1px solid var(--line);border-
   <h2 class="sr-only">저장한 표현</h2>
   <section class="list" id="list" aria-label="저장한 표현"></section>
   <footer class="site-foot">
-    <span>© 2026 송창기 · 창기창기의 마이링고 · v1.0</span>
-    <span>
+    <nav class="foot-links" aria-label="관련 링크">
+      <a href="./expand/">원서 서재 · 확장판 v3.0.0</a>
       <a href="https://github.com/changgi/powerlingo" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/changgi/powerlingo#readme" target="_blank" rel="noopener">README</a>
       <a href="https://github.com/changgi/powerlingo/issues" target="_blank" rel="noopener">문의</a>
-      Supabase · ElevenLabs · Vercel
-    </span>
+      <a href="https://changgi.archives.ai.kr/hub/" target="_blank" rel="noopener">전시장 218점</a>
+      <a href="https://changgi.archives.ai.kr/architecture.html" target="_blank" rel="noopener">구조도 3장</a>
+    </nav>
+    <span class="foot-copy">© 2026 송창기 · 창기창기의 마이링고 · v1.0</span>
+    <span class="foot-stack">Supabase · ElevenLabs · Vercel</span>
   </footer>
 </div>
 
@@ -539,7 +554,7 @@ const SETTINGS_LOCAL_ONLY = ['voiceURI', 'elevenLabsKey', 'aiKey_anthropic', 'ai
 const SCHEMA_VERSION = 1;
 const STALE_DAYS = 7;
 const CURRENCIES = ['common', 'neutral', 'dated'];
-const CURRENCY_LABEL = { common: '🔥 자주 씀', neutral: '보통', dated: '📜 옛 표현' };
+const CURRENCY_LABEL = { common: '자주 씀', neutral: '보통', dated: '옛 표현' };
 
 const state = {
   entries: [],
@@ -3764,7 +3779,7 @@ async function init() {
 init();
 </script>
 <!-- KO/EN 이중언어 — ?lang=en · 하단 KO|EN 스위치 (사전 기반, 외부 요청 0) -->
-<script src="i18n.js" defer data-theme="light"></script>
+<script src="i18n.js" defer data-theme="light" data-slot=".site-foot"></script>
 <!-- 제품군 공통 내비게이션 · hub-nav.js v1.0 (G4 개발·데이터 유틸) -->
 <script src="https://changgi.archives.ai.kr/hub/hub-nav.js" data-group="g4" defer></script>
 </body>
