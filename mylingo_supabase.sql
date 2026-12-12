@@ -3,7 +3,9 @@
 --  사용법: Supabase 대시보드 → SQL Editor → New query → 이 파일 전체를 붙여넣고 Run
 --  · 처음 실행해도, 이미 entries 테이블이 있어도(이전 시도) 그대로 실행됩니다.
 --  · 기존에 저장된 행은 지우지 않습니다. 여러 번 실행해도 안전합니다.
---  · 로그인 없이 쓰는 개인용 앱이므로 anon 키로 읽고 쓸 수 있게 열어 둡니다.
+--  · 로그인 없이 쓰는 개인용 앱이지만, 2026-12-12부터 브라우저는 DB에 직접 닿지 않습니다.
+--    앱은 서버 함수(/api/db)를 거쳐 읽고 쓰고, 그 함수만 service_role 키를 씁니다.
+--    그래서 anon·authenticated 에서는 테이블 권한을 모두 회수합니다(아래 4절).
 -- ═══════════════════════════════════════════════════════════════════════
 
 -- ───────────────────────────────────────────────────────────────────────
@@ -125,25 +127,19 @@ create trigger settings_touch_updated_at
   for each row execute function public.mylingo_touch_updated_at();
 
 -- ───────────────────────────────────────────────────────────────────────
--- 4) 접근 권한 — 로그인 없이 anon public key로 읽기·쓰기 (개인용)
---    RLS를 켜 두고 anon·authenticated 역할에 전체 허용 정책을 붙입니다.
+-- 4) 접근 권한 — 서버(service_role)만 읽고 쓴다 (2026-12-12 잠금)
+--    앱은 브라우저에서 Supabase로 직접 가지 않고 서버 함수 /api/db 를 거칩니다.
+--    그래서 anon·authenticated 에서는 정책과 테이블 권한을 모두 회수합니다.
+--    service_role 은 RLS 를 무시하므로 정책을 따로 만들 필요가 없습니다.
 -- ───────────────────────────────────────────────────────────────────────
 alter table public.entries  enable row level security;
 alter table public.settings enable row level security;
 
-drop policy if exists "entries_anon_all" on public.entries;
-create policy "entries_anon_all" on public.entries
-  for all to anon, authenticated
-  using (true) with check (true);
-
+drop policy if exists "entries_anon_all"  on public.entries;
 drop policy if exists "settings_anon_all" on public.settings;
-create policy "settings_anon_all" on public.settings
-  for all to anon, authenticated
-  using (true) with check (true);
 
-grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on public.entries  to anon, authenticated;
-grant select, insert, update, delete on public.settings to anon, authenticated;
+revoke all on public.entries  from anon, authenticated;
+revoke all on public.settings from anon, authenticated;
 
 -- ───────────────────────────────────────────────────────────────────────
 -- 5) context_sentences — '대화 속에서 써 보기' 문장 1개 = 행 1개
@@ -183,10 +179,7 @@ create trigger context_sentences_touch_updated_at
 
 alter table public.context_sentences enable row level security;
 drop policy if exists "context_sentences_anon_all" on public.context_sentences;
-create policy "context_sentences_anon_all" on public.context_sentences
-  for all to anon, authenticated
-  using (true) with check (true);
-grant select, insert, update, delete on public.context_sentences to anon, authenticated;
+revoke all on public.context_sentences from anon, authenticated;
 
 -- 예전 방식(entries.context JSON 열)에 들어 있던 문장을 한 번 옮긴다 — 이미 옮긴 문장은 건너뛴다
 insert into public.context_sentences (entry_id, side, en, ko, author, provider, model, sort_order, created_at)
@@ -239,10 +232,7 @@ create trigger expansion_steps_touch_updated_at
 
 alter table public.expansion_steps enable row level security;
 drop policy if exists "expansion_steps_anon_all" on public.expansion_steps;
-create policy "expansion_steps_anon_all" on public.expansion_steps
-  for all to anon, authenticated
-  using (true) with check (true);
-grant select, insert, update, delete on public.expansion_steps to anon, authenticated;
+revoke all on public.expansion_steps from anon, authenticated;
 
 -- ───────────────────────────────────────────────────────────────────────
 -- 7) API(PostgREST) 스키마 캐시 새로고침 — 실행 직후 앱에서 "테이블이 없어요"가 뜨지 않도록

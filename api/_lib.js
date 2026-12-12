@@ -183,3 +183,50 @@ export function parseStepsJSON(text) {
   const got = clean(out); return got.length ? got : null;
 }
 export const COMPACT_HINT = '\n\nIMPORTANT: your previous answer was too long or not valid JSON. Answer again with ONLY the JSON object, exactly 3 steps, each "note" under 12 Korean characters, no explanations.';
+
+/* ── 사이트 잠금(appGate) — middleware.js와 /api/db가 같은 규칙을 쓴다 ──
+   2026-12-12: anon 키로는 settings를 읽을 수 없어(권한 회수) 서버 키로 읽는다. 키는 여기(서버)에만 있다.
+   readAppGate()의 반환값: 객체 = 잠금 설정 있음 · null = 설정한 적 없음(잠그지 않음) · undefined = 읽지 못함(모름) */
+const GATE_SALT = 'mylingo-gate';
+const GATE_COOKIE = 'mylingo_auth';
+const GATE_CACHE_MS = Number(process.env.GATE_CACHE_MS || 30000);
+let gateCache = { at: 0, gate: undefined };
+
+async function shaHex(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s)));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function readAppGate() {
+  const url = env('SUPABASE_URL').replace(/\/+$/, ''), key = env('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !key) return undefined;
+  if (gateCache.gate !== undefined && Date.now() - gateCache.at < GATE_CACHE_MS) return gateCache.gate;
+  try {
+    const r = await fetch(`${url}/rest/v1/settings?select=value&key=eq.appGate`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+    if (!r.ok) return undefined; // 읽지 못함 — 부르는 쪽이 안전하게 판단한다
+    const rows = await r.json();
+    const v = Array.isArray(rows) && rows[0] ? rows[0].value : null;
+    gateCache = { at: Date.now(), gate: v && typeof v === 'object' ? v : null };
+    return gateCache.gate;
+  } catch { return undefined; }
+}
+
+/* 잠금 방식: off(잠그지 않음) · app(앱에서 정한 비밀번호) · env(환경변수 APP_PASSWORD) */
+export function gateMode(gate) {
+  if (!gate) return 'off';
+  if (['off', 'app', 'env'].includes(gate.mode)) return gate.mode;
+  return gate.enabled ? (gate.hash ? 'app' : 'env') : 'off';
+}
+
+/* 요청에 유효한 잠금 쿠키가 있는지 — middleware.js가 발급한 것과 같은 계산 */
+export async function hasGateCookie(req) {
+  const gate = await readAppGate();
+  if (gate === undefined) return { unknown: true, ok: false };
+  const mode = gateMode(gate);
+  if (mode === 'off') return { locked: false, ok: true };
+  const hash = mode === 'app' ? String((gate && gate.hash) || '') : (env('APP_PASSWORD') ? await shaHex(env('APP_PASSWORD') + '|' + GATE_SALT) : '');
+  if (!hash) return { locked: false, ok: true }; // 쓸 비밀번호가 없으면 잠그지 않는다 (middleware.js와 같은 규칙)
+  const want = await shaHex(hash + '|cookie');
+  const cookies = String(req.headers.cookie || '').split(';').map(s => s.trim());
+  return { locked: true, ok: cookies.includes(`${GATE_COOKIE}=${want}`) };
+}

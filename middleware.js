@@ -18,15 +18,18 @@ async function sha(s) {
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/* Supabase settings 테이블의 appGate 값 { enabled, hash } — 30초 캐시 */
+/* Supabase settings 테이블의 appGate 값 { mode, hash } — 30초 캐시
+   2026-12-12부터 anon 키로는 settings를 읽을 수 없다(권한 회수). 그래서 서버 키(SUPABASE_SERVICE_ROLE_KEY)로 읽는다.
+   이 키는 서버 환경변수에만 있고 브라우저로 내려가지 않는다. */
 let cache = { at: 0, gate: undefined };
 async function readGate() {
-  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, ''), key = (process.env.SUPABASE_ANON_KEY || '').trim();
+  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, ''), key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (!url || !key) return null;
   if (cache.gate !== undefined && Date.now() - cache.at < CACHE_MS) return cache.gate;
   try {
     const r = await fetch(`${url}/rest/v1/settings?select=value&key=eq.appGate`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
-    const rows = r.ok ? await r.json() : [];
+    if (!r.ok) { cache = { at: Date.now(), gate: cache.gate === undefined ? null : cache.gate }; return cache.gate; } // 읽기 실패 → 마지막으로 알던 값을 그대로 쓴다 (문이 저절로 열리지 않게)
+    const rows = await r.json();
     const v = Array.isArray(rows) && rows[0] ? rows[0].value : null;
     cache = { at: Date.now(), gate: v && typeof v === 'object' ? v : null };
   } catch { cache = { at: Date.now(), gate: cache.gate === undefined ? null : cache.gate }; }

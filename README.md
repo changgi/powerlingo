@@ -4,11 +4,12 @@
 
 ```
 mylingo/
-├── index.html        앱 전체 (더블클릭해서 열어도 그대로 동작)
+├── index.html        앱 전체 (서버 함수 /api/db 를 거쳐 저장 — 파일로 열면 읽기 전용)
 ├── api/
 │   ├── _lib.js       공통 도우미 (밑줄 파일은 API 경로가 되지 않음)
 │   ├── health.js     GET  /api/health  Supabase에 닿는지 서버에서 먼저 확인 (닿지 않으면 앱이 요청을 보내지 않고 사본을 보여 줌)
-│   ├── config.js     GET  /api/config   Supabase 주소·anon 키 (환경변수) → 앱이 시작할 때 읽음
+│   ├── config.js     GET  /api/config  서버 준비 상태만 (passwordProtected·dbReady) — 키는 내려보내지 않음
+│   ├── db.js         GET/POST/PATCH/DELETE /api/db?t=entries  데이터 읽기·쓰기 (service_role, 테이블·메서드 제한)
 │   ├── tts.js        GET  /api/tts      서버에 ElevenLabs 키가 있나  ·  POST 음성 만들기
 │   ├── voices.js     GET  /api/voices   ElevenLabs 음성 목록
 │   ├── usage.js      GET  /api/usage    ElevenLabs 이번 달 사용량
@@ -139,8 +140,9 @@ expand/
 | 이름 | 필수 | 설명 |
 |---|---|---|
 | `APP_PASSWORD` | 선택 | 사이트 비밀번호(환경변수 방식). **기본은 잠그지 않음**이고, 앱 설정 → "사이트 잠금"에서 "환경변수 APP_PASSWORD"를 골랐을 때만 이 값으로 잠깁니다(또는 "앱에서 정한 비밀번호"). 이 변수가 있어도 앱에서 고르기 전에는 비밀번호를 묻지 않습니다. |
-| `SUPABASE_URL` | 선택 | `https://<프로젝트ID>.supabase.co`. 비우면 `index.html` 안에 적힌 프로젝트(yezoroyjphtubfmslmgt)를 씁니다. |
-| `SUPABASE_ANON_KEY` | 선택 | anon public key. `SUPABASE_URL`과 함께 넣어야 적용됩니다. |
+| `SUPABASE_URL` | 선택 | `https://<프로젝트ID>.supabase.co`. 비우면 `index.html` 안에 적힌 프로젝트(yezoroyjphtubfmslmgt) 이름만 표시에 씁니다. |
+| `SUPABASE_SERVICE_ROLE_KEY` | **필수** | 서버 함수 `/api/db`·`middleware.js`가 Supabase를 읽고 쓰는 키. 브라우저로 내려가지 않습니다. 이 키가 없으면 데이터 불러오기·저장이 503으로 실패합니다. |
+| `SUPABASE_ANON_KEY` | 사용 안 함 | 2026-12-12 anon 권한을 회수해 더 이상 쓰지 않습니다. |
 | `ELEVENLABS_API_KEY` | 선택 | 넣으면 브라우저에 키를 저장하지 않아도 ElevenLabs 재생·음성 목록·사용량이 됩니다. |
 | `ELEVENLABS_VOICE_ID` | 선택 | 기본 음성 ID (비우면 Sarah). 앱 설정에서 고른 음성이 우선. |
 | `ELEVENLABS_MODEL` | 선택 | 기본 모델 (비우면 `eleven_multilingual_v2`). 앱 설정이 우선. |
@@ -166,15 +168,18 @@ expand/
 
 ## 4. 보안 메모
 
-- Supabase anon 키는 원래 공개용이고, 이 앱은 로그인 없이 쓰도록 테이블을 열어 두었습니다(RLS 정책 `using (true)`). 기본은 잠그지 않음이므로 공개 주소라면 앱 설정 → "사이트 잠금"에서 비밀번호를 켜 두는 것을 권합니다. 앱 설정의 비밀번호 문은 미들웨어가 Supabase의 `settings.appGate`를 읽어야 하므로 `SUPABASE_URL`·`SUPABASE_ANON_KEY` 환경변수가 있어야 동작합니다. Pro 플랜이면 Vercel 자체의 Deployment Protection을 대신 써도 됩니다.
-- 비밀번호를 잊었을 때: Supabase Table Editor → `settings` → `appGate` 행을 지우면 문이 풀립니다(그 뒤 앱에서 다시 설정).
-- ElevenLabs·AI 키는 서버 함수 안에서만 쓰이고 브라우저로 내려가지 않습니다. `/api/config`는 Supabase 주소와 anon 키만 돌려줍니다.
+- **2026-12-12 잠금** — 브라우저는 Supabase에 직접 닿지 않습니다. 앱의 모든 읽기·쓰기는 서버 함수 `/api/db` 를 거치고, 그 함수만 `SUPABASE_SERVICE_ROLE_KEY` 로 PostgREST를 호출합니다. `index.html` 에는 Supabase 키가 없습니다(anon 키 회수).
+- DB 쪽에서도 anon·authenticated 의 테이블 권한(GRANT)과 정책을 모두 회수했습니다(RLS 켜 둠). 그래서 구 anon 키로는 `entries`·`context_sentences`·`expansion_steps`·`settings` 를 읽을 수 없습니다(`mylingo_supabase.sql` 4·5·6절).
+- 사이트 잠금(앱 설정 → "사이트 잠금")은 `settings.appGate` 를 미들웨어가 **서버 키로** 읽어 동작합니다. `/api/db` 도 같은 쿠키를 한 번 더 검증합니다(잠금이 켜져 있는데 쿠키가 없으면 401, 설정을 읽지 못하면 503).
+- Vercel 환경변수 `SUPABASE_SERVICE_ROLE_KEY` 가 빠지면: 미들웨어가 잠금 설정을 못 읽어 **잠금이 풀리고**(문이 열림), `/api/db` 는 503으로 막힙니다. 키를 지우거나 바꿀 때는 `/api/config` 의 `dbReady` 와 잠금 화면을 함께 확인하세요.
+- 비밀번호를 잊었을 때: Supabase SQL Editor 에서 `delete from public.settings where key = 'appGate';` (또는 Table Editor 에서 행 삭제) → 문이 풀립니다(그 뒤 앱에서 다시 설정).
+- ElevenLabs·AI 키는 서버 함수 안에서만 쓰이고 브라우저로 내려가지 않습니다. `/api/config`는 준비 상태(`passwordProtected`·`dbReady`)와 프로젝트 이름만 돌려줍니다.
 - 비밀번호를 바꾸면 기존 쿠키는 모두 무효가 됩니다.
 
 ## 5. 로컬에서 돌리기
 
-- 그냥 `index.html`을 더블클릭하면 됩니다 (서버 함수 없이 브라우저 키 방식).
-- 서버 함수까지 같이 보려면: `cp .env.example .env.local` 로 채운 뒤 `vercel dev` → http://localhost:3000
+- 이제 데이터는 서버 함수를 거칩니다. `index.html` 을 더블클릭하면 서버가 없어 **읽기 전용(브라우저 사본)** 으로만 열립니다.
+- 서버까지 같이 보려면: `cp .env.example .env.local` 로 채운 뒤(`SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY`) `vercel dev` → http://localhost:3000
 
 ## 6. 문제 해결
 
@@ -184,5 +189,6 @@ expand/
 | 설정에 `(서버)`가 안 뜸 | 환경변수 이름 오타, 넣은 뒤 **Redeploy** 했는지 |
 | `/api/...` 가 404 | 폴더 이름이 `api`인지, 파일이 저장소 루트 기준 `api/*.js`인지 |
 | `/api/...` 가 401 | 비밀번호 화면에서 로그인하지 않았거나 쿠키 만료(30일) |
+| `/api/db` 가 503 | Vercel 환경변수 `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY` 누락, 또는 잠금 설정을 읽지 못함 |
 | AI 문장이 "응답 형식을 읽지 못했어요" | 모델 이름 확인(설정 → 내 계정 모델 불러오기) |
 | Hobby 플랜에서 함수 시간 초과 | `api/context.js`·`api/tts.js`의 `maxDuration`(60초)은 Hobby 상한 이내이지만, 더 짧게 잡힌 프로젝트 설정이 있으면 Settings → Functions 확인 |

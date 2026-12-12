@@ -18,7 +18,8 @@ export default async function handler(req, res) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   try {
-    const r = await fetch(`${url}/auth/v1/health`, { signal: ctl.signal, headers: { apikey: env('SUPABASE_ANON_KEY') } });
+    // anon 키가 아니라 서버 키를 쓴다 (2026-12-12 anon 회수) — 키가 없으면 헤더 없이 상태만 본다
+    const r = await fetch(`${url}/auth/v1/health`, { signal: ctl.signal, headers: { apikey: env('SUPABASE_SERVICE_ROLE_KEY') || env('SUPABASE_ANON_KEY') } });
     await r.text().catch(() => ''); // 4xx·5xx 여도 "서버는 살아 있다"는 뜻이라 도달로 본다
     return json(res, 200, { reachable: true, status: r.status, host, url });
   } catch (err) {
