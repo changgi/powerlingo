@@ -175,6 +175,7 @@ expand/
 - 비밀번호를 잊었을 때: Supabase SQL Editor 에서 `delete from public.settings where key = 'appGate';` (또는 Table Editor 에서 행 삭제) → 문이 풀립니다(그 뒤 앱에서 다시 설정).
 - ElevenLabs·AI 키는 서버 함수 안에서만 쓰이고 브라우저로 내려가지 않습니다. `/api/config`는 준비 상태(`passwordProtected`·`dbReady`)와 프로젝트 이름만 돌려줍니다.
 - 비밀번호를 바꾸면 기존 쿠키는 모두 무효가 됩니다.
+- **키 종류 주의(2026-12-12 실측)** — 이 Supabase 프로젝트의 PostgREST는 **JWT 형식 키**만 받습니다. 대시보드의 새 secret key(`sb_secret_…`)를 `apikey`로 보내면 `Invalid API key`, `Authorization`으로만 보내면 `Expected 3 parts in JWT`로 거절됩니다. 그래서 Vercel `SUPABASE_SERVICE_ROLE_KEY`에는 **legacy service_role JWT**를 넣었고, 같은 값이 볼트 `SUPABASE_SERVICE_ROLE_JWT`에 있습니다. legacy 키 지원이 끝나면 새 키 형식을 받는 PostgREST(프로젝트 생성 시점 차이)로 옮기거나 키를 다시 발급해야 하며, 그 전에 `/api/config`의 `dbReady`와 잠금 화면을 확인하면 됩니다.
 
 ## 5. 로컬에서 돌리기
 
