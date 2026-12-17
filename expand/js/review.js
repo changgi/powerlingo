@@ -22,8 +22,14 @@ const gnorm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 const shuffle = (arr) => {
   const a = arr.slice();
+  // crypto.getRandomValues — Math.random 대신 (2026-12-18)
+  const rnd = (n) => {
+    const box = new Uint32Array(1);
+    (globalThis.crypto || window.crypto).getRandomValues(box);
+    return box[0] % n;
+  };
   for (let i = a.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = rnd(i + 1);
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;

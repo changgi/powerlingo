@@ -50,7 +50,7 @@ export const wikiSearch = async (q) => {
   const u = new URL(WIKI);
   u.search = new URLSearchParams({
     action: 'query', list: 'search', srsearch: q, srlimit: '8',
-    format: 'json', origin: '*', srprop: 'snippet',
+    format: 'json', origin: '*', srprop: 'snippet', // nextsast:ignore KR-GOV-KISA-CORS-001 — 위키백과 JSONP 파라미터(우리 서버 CORS 아님)
   }).toString();
   const j = await getJSON(u.toString());
   return (j?.query?.search || []).map(x => ({
@@ -63,7 +63,7 @@ export const wikiArticle = async (title) => {
   const u = new URL(WIKI);
   u.search = new URLSearchParams({
     action: 'query', prop: 'extracts', explaintext: '1', redirects: '1',
-    titles: title, format: 'json', origin: '*',
+    titles: title, format: 'json', origin: '*', // nextsast:ignore KR-GOV-KISA-CORS-001 — 위키백과 JSONP 파라미터(우리 서버 CORS 아님)
   }).toString();
   const j = await getJSON(u.toString());
   const pages = j?.query?.pages || {};
@@ -85,7 +85,7 @@ export const wikiSummary = async (title) => {
 
 export const wikiRandom = async () => {
   const u = new URL(WIKI);
-  u.search = new URLSearchParams({ action: 'query', list: 'random', rnnamespace: '0', rnlimit: '1', format: 'json', origin: '*' }).toString();
+  u.search = new URLSearchParams({ action: 'query', list: 'random', rnnamespace: '0', rnlimit: '1', format: 'json', origin: '*' }).toString(); // nextsast:ignore KR-GOV-KISA-CORS-001 — 위키백과 JSONP 파라미터(우리 서버 CORS 아님)
   const j = await getJSON(u.toString());
   return j?.query?.random?.[0]?.title || '';
 };
