@@ -20,6 +20,9 @@ const el = (tag, cls, text) => {
   return n;
 };
 
+/* HTML 템플릿 안에 넣는 글자는 반드시 이스케이프한다 (오류 문구 등) */
+const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 const clockOf = (sec) => {
   const n = Math.max(0, Math.floor(Number(sec) || 0));
   const h = Math.floor(n / 3600);
@@ -369,7 +372,7 @@ export const reader = {
     more.innerHTML = `
       <div class="empty-card">
         <h2>${t('reader.failed')}</h2>
-        <p>${msg}</p>
+        <p>${escapeHtml(msg)}</p>
         <p class="muted">${t('reader.failedHint')}</p>
         <p class="row-actions">
           <button type="button" class="btn" data-act="reload">${t('common.retry')}</button>

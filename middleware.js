@@ -12,6 +12,40 @@ const COOKIE = 'mylingo_auth';
 const SALT = 'mylingo-gate';
 const CACHE_MS = Number(process.env.GATE_CACHE_MS || 30000);
 
+/* ── 로그인 시도 제한 (무차별 대입 방지 · 2026-12-18) ─────────────────────────
+   IP 마다 5분에 10번까지 실패를 허용하고 그 뒤에는 429 로 잠시 막는다.
+   엣지 인스턴스마다 따로 세는 근사치라도, 비밀번호를 맞힐 때까지의 비용을 크게 올린다. */
+const LOGIN_WINDOW_MS = 5 * 60 * 1000;
+const LOGIN_MAX_FAILS = 10;
+const loginFails = new Map();
+
+function clientIp(req) {
+  const h = req.headers;
+  const fwd = (h.get('x-forwarded-for') || '').split(',')[0].trim();
+  return fwd || h.get('x-real-ip') || 'unknown';
+}
+
+/** 이 IP 가 지금 로그인을 막혀 있으면 남은 밀리초, 아니면 0 */
+export function loginBlockMs(ip, now = Date.now()) {
+  const rec = loginFails.get(ip);
+  if (!rec) return 0;
+  if (now - rec.first > LOGIN_WINDOW_MS) { loginFails.delete(ip); return 0; }
+  if (rec.count < LOGIN_MAX_FAILS) return 0;
+  return Math.max(1, LOGIN_WINDOW_MS - (now - rec.first));
+}
+
+export function noteLoginFail(ip, now = Date.now()) {
+  const rec = loginFails.get(ip);
+  if (!rec || now - rec.first > LOGIN_WINDOW_MS) loginFails.set(ip, { count: 1, first: now });
+  else rec.count += 1;
+  if (loginFails.size > 5000) {
+    for (const [k, v] of loginFails) if (now - v.first > LOGIN_WINDOW_MS) loginFails.delete(k);
+  }
+}
+
+export function clearLoginFails(ip) { loginFails.delete(ip); }
+
+
 async function sha(s) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -57,13 +91,22 @@ export default async function middleware(req) {
   const token = hash ? await sha(hash + '|cookie') : '';
 
   if (url.pathname === '/login' && req.method === 'POST') { // 로그인은 문이 꺼져 있어도 처리 (앱에서 비밀번호를 켜자마자 이 브라우저를 로그인시키기 위해)
+    const ip = clientIp(req);
+    const wait = loginBlockMs(ip);
+    if (wait > 0) {
+      const sec = Math.ceil(wait / 1000);
+      return new Response(JSON.stringify({ ok: false, error: `시도가 너무 많아요 — ${sec}초 뒤에 다시 시도하세요` }),
+        { status: 429, headers: { 'content-type': 'application/json; charset=utf-8', 'retry-after': String(sec), 'cache-control': 'no-store' } });
+    }
     let given = '';
     try { const form = await req.formData(); given = String(form.get('password') || ''); } catch { given = ''; }
     const wantsJson = (req.headers.get('accept') || '').includes('application/json');
     if (hash && (await sha(given + '|' + SALT)) === hash) {
+      clearLoginFails(ip);
       const headers = { 'set-cookie': `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 24 * 3600}` };
       return wantsJson ? new Response(JSON.stringify({ ok: true }), { status: 200, headers: { ...headers, 'content-type': 'application/json' } }) : new Response(null, { status: 303, headers: { ...headers, location: '/' } });
     }
+    noteLoginFail(ip);
     return wantsJson ? new Response(JSON.stringify({ ok: false, error: '비밀번호가 맞지 않아요' }), { status: 401, headers: { 'content-type': 'application/json' } }) : loginPage('비밀번호가 맞지 않아요');
   }
   if (mode === 'off' || !hash) return; // 잠그지 않음(또는 쓸 비밀번호가 없음) → 그대로 통과
