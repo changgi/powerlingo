@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "_note": "게이트 결함 주입 자기시험 스펙 — powerlingo. '결함이 있을 때 빨강 / 없을 때 초록'을 한 쌍으로 둔다. 실행: python3 scripts/gate_selftest.py (scripts/ 기준 ../ 가 저장소 뿌리). 실측(2026-12-19): npm test(node --test tests/*.test.mjs) 4 통과.",
+  "root": "..",
+  "timeout": 120,
+  "cases": [
+    {
+      "id": "clean-tests",
+      "why": "망가뜨리지 않은 상태에서 사이트 잠금(비밀번호 문) 회귀 시험 4개가 초록인가",
+      "mutations": [],
+      "gate": "npm test",
+      "expect": { "exit": "zero" }
+    },
+    {
+      "id": "lock-bypass",
+      "why": "잠금이 켜져 있는데도 문이 열리면 페이지·API 차단 시험이 0이 아닌 코드로 멈추는가",
+      "mutations": [
+        { "file": "middleware.js", "find": "if (mode === 'off' || !hash) return;", "replace": "if (true) return;" }
+      ],
+      "gate": "npm test",
+      "expect": { "exit": "nonzero" }
+    },
+    {
+      "id": "rate-limit-off",
+      "why": "10번 실패 뒤 429 로 막는 로그인 시도 제한이 풀리면 시험이 멈추는가",
+      "mutations": [
+        { "file": "middleware.js", "find": "const LOGIN_MAX_FAILS = 10;", "replace": "const LOGIN_MAX_FAILS = 100;" }
+      ],
+      "gate": "npm test",
+      "expect": { "exit": "nonzero" }
+    },
+    {
+      "id": "wrong-password-accepted",
+      "why": "틀린 비밀번호를 통과시키게 되면 로그인 시험이 멈추는가",
+      "mutations": [
+        { "file": "middleware.js", "find": "if (hash && (await sha(given + '|' + SALT)) === hash) {", "replace": "if (hash && (await sha(given + '|' + SALT)) !== hash) {" }
+      ],
+      "gate": "npm test",
+      "expect": { "exit": "nonzero" }
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "updated": "2026-12-19",
+  "note": "문서에 적힌 수치의 '지금 값'과 '지난 값'. 지난 값이 현재 주장으로 남아 있으면 scripts/verify_doc_sync.py 가 잡는다. 값은 README 와 저장소 실물(expand/js 데이터)에서 다시 잰 것만 적는다(2026-12-19).",
+  "scan": [
+    "README.md"
+  ],
+  "history_window_lines": 6,
+  "history_markers": [
+    "\\b20\\d{2}-\\d{2}-\\d{2}\\b",
+    "\\b20\\d{2}\\.\\s?\\d{2}\\.\\s?\\d{2}\\b",
+    "\\b20\\d{2}년\\s?\\d{1,2}월",
+    "\\b[0-9a-f]{7,40}\\b"
+  ],
+  "keep_marker": "doc-sync:keep",
+  "exempt_files": {},
+  "history_files": {},
+  "facts": [
+    {
+      "id": "gloss-entries",
+      "project": "powerlingo",
+      "label": "내장 한국어 사전 항목 수",
+      "value": "2,735",
+      "as_of": "2026-12-19",
+      "source": "README 「내장 한국어 사전(2,735항목)」 ↔ lexicon.js GLOSS.size (data-gloss.js GLOSS_RAW 2,759줄, 낱말 중복 24건을 합친 고윳값 2,735)",
+      "stale": [
+        "어휘 1,900항목",
+        "1,900항목",
+        "1,900 항목",
+        "어휘 1,900"
+      ],
+      "severity": "fail",
+      "why": "2026-12-11 3차 강화에서 사전을 2,735항목으로 늘리며 표 첫 줄(2,735)은 고쳤지만 아래 「탭 해설이 채워지는 순서」 줄의 1,900 이 옛말로 남아 있었다.",
+      "probe": {
+        "kind": "command",
+        "command": "node --input-type=module -e \"import('./expand/js/lexicon.js').then(m=>console.log(m.GLOSS.size))\"",
+        "timeout": 60
+      }
+    },
+    {
+      "id": "phrase-count",
+      "project": "powerlingo",
+      "label": "숙어·구동사 수(PHRASE_RAW)",
+      "value": "90",
+      "as_of": "2026-12-19",
+      "source": "README 「data-gloss.js … 숙어·구동사 90종」 ↔ lexicon.js PHRASES.length (data-gloss.js PHRASE_RAW 90줄)",
+      "stale": [
+        "숙어·구동사 58종",
+        "숙어 58종",
+        "58종",
+        "숙어·구동사 58"
+      ],
+      "severity": "fail",
+      "why": "2026-12-11 3차 강화에서 58종 → 90종으로 늘렸는데 「핵심 어구」 절의 58종 이 옛말로 남아 있었다.",
+      "probe": {
+        "kind": "command",
+        "command": "node --input-type=module -e \"import('./expand/js/lexicon.js').then(m=>console.log(m.PHRASES.length))\"",
+        "timeout": 60
+      }
+    },
+    {
+      "id": "se-editions",
+      "project": "powerlingo",
+      "label": "Standard Ebooks 판본 표지 수",
+      "value": "18",
+      "as_of": "2026-12-19",
+      "source": "README 「Standard Ebooks 판본 18종」 ↔ expand/img/se/ 표지 파일 수(CC0 사본 18장)",
+      "stale": [
+        "판본 17종",
+        "판본 16종",
+        "SE 표지 17장"
+      ],
+      "severity": "fail",
+      "why": "판본을 더하거나 빼면 README 의 18종과 표지 파일 수가 어긋난다.",
+      "probe": {
+        "kind": "file_count",
+        "path": "expand/img/se/*.jpg"
+      }
+    }
+  ]
+}
