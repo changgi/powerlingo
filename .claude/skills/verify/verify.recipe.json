@@ -1,0 +1,96 @@
+{
+  "schema": "verify-recipe.v1",
+  "project": "powerlingo",
+  "stack": "static",
+  "build": [
+    "node --test tests/*.test.mjs",
+    "python3 scripts/gate_selftest.py",
+    "python3 scripts/verify_doc_sync.py --gate"
+  ],
+  "launch": {
+    "command": "python3 -m http.server 8141 --bind 127.0.0.1 --directory .",
+    "port": 8141,
+    "health_url": "http://127.0.0.1:8141/index.html",
+    "ready_timeout_s": 30
+  },
+  "checks": [
+    {
+      "name": "index-200",
+      "command": "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8141/index.html",
+      "expect": {
+        "exit_code": 0,
+        "contains": "200"
+      }
+    },
+    {
+      "name": "index-title",
+      "command": "curl -s http://127.0.0.1:8141/index.html | grep -o '<title>[^<]*</title>'",
+      "expect": {
+        "exit_code": 0,
+        "contains": "창기창기의 마이링고"
+      }
+    },
+    {
+      "name": "expand-200",
+      "command": "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8141/expand/",
+      "expect": {
+        "exit_code": 0,
+        "contains": "200"
+      }
+    },
+    {
+      "name": "manifest-name",
+      "command": "curl -s http://127.0.0.1:8141/manifest.json | python3 -c 'import sys,json; print(json.load(sys.stdin)[\"short_name\"])'",
+      "expect": {
+        "exit_code": 0,
+        "contains": "마이링고"
+      }
+    },
+    {
+      "name": "sw-200",
+      "command": "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8141/sw.js",
+      "expect": {
+        "exit_code": 0,
+        "contains": "200"
+      }
+    },
+    {
+      "name": "health-handler",
+      "command": "env -u SUPABASE_URL -u SUPABASE_SERVICE_ROLE_KEY -u SUPABASE_ANON_KEY node --input-type=module -e 'import h from \"./api/health.js\"; const res={statusCode:0,headers:{},setHeader(k,v){this.headers[k]=v},end(b){this.body=String(b)}}; await h({method:\"GET\",headers:{}},res); console.log(res.statusCode, res.body)'",
+      "expect": {
+        "exit_code": 0,
+        "contains": "200 {\"reachable\":false"
+      }
+    },
+    {
+      "name": "config-handler",
+      "command": "env -u SUPABASE_URL -u SUPABASE_SERVICE_ROLE_KEY -u SUPABASE_ANON_KEY -u APP_PASSWORD node --input-type=module -e 'import h from \"./api/config.js\"; const res={statusCode:0,headers:{},setHeader(k,v){this.headers[k]=v},end(b){this.body=String(b)}}; await h({method:\"GET\",headers:{}},res); console.log(res.statusCode, res.body)'",
+      "expect": {
+        "exit_code": 0,
+        "contains": "\"dbReady\":false"
+      }
+    },
+    {
+      "name": "db-guard-nokey",
+      "command": "env -u SUPABASE_URL -u SUPABASE_SERVICE_ROLE_KEY -u SUPABASE_ANON_KEY node --input-type=module -e 'import h from \"./api/db.js\"; const res={statusCode:0,headers:{},setHeader(k,v){this.headers[k]=v},end(b){this.body=String(b)}}; await h({method:\"GET\",query:{t:\"entries\"},headers:{}},res); console.log(res.statusCode, res.body)'",
+      "expect": {
+        "exit_code": 0,
+        "contains": "503 {\"error\":\"SUPABASE_URL 환경변수가 없습니다\"}"
+      }
+    },
+    {
+      "name": "db-table-guard",
+      "command": "SUPABASE_URL=https://example.supabase.co SUPABASE_SERVICE_ROLE_KEY=fake-key node --input-type=module -e 'globalThis.fetch=async()=>new Response(JSON.stringify([{value:{mode:\"off\"}}]),{status:200}); const {default:h}=await import(\"./api/db.js\"); const res={statusCode:0,headers:{},setHeader(k,v){this.headers[k]=v},end(b){this.body=String(b)}}; await h({method:\"GET\",query:{t:\"pg_class\"},headers:{}},res); console.log(res.statusCode, res.body)'",
+      "expect": {
+        "exit_code": 0,
+        "contains": "404 {\"error\":\"허용되지 않은 테이블입니다: pg_class\"}"
+      }
+    }
+  ],
+  "budgets": {
+    "ready_ms": 2000,
+    "ci_p90_minutes": 5
+  },
+  "timeout_s": 300,
+  "skip_policy": "fail"
+}
