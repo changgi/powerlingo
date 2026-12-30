@@ -180,7 +180,8 @@ export const reader = {
     const titles = el('div', 'reader-titles');
     titles.innerHTML = `<strong id="rdTitle"></strong><span id="rdMeta"></span>`;
     const tools = el('div', 'reader-tools');
-    tools.innerHTML = `
+    tools.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 독서 도구 버튼 — 정적 SVG + t() 번역 사전만
+      `
       <button type="button" class="icon-btn only-wide" data-act="smaller" aria-label="${t('reader.fontSmaller')}" title="${t('reader.fontSmaller')}"><span aria-hidden="true" class="aa">A−</span></button>
       <button type="button" class="icon-btn only-wide" data-act="bigger" aria-label="${t('reader.fontBigger')}" title="${t('reader.fontBigger')}"><span aria-hidden="true" class="aa big">A+</span></button>
       <button type="button" class="icon-btn only-narrow" data-act="font" aria-label="${t('reader.fontCycle')}" title="${t('reader.fontCycle')}"><span aria-hidden="true" class="aa big">Aa</span></button>
@@ -209,7 +210,8 @@ export const reader = {
     panel.id = 'panel';
     panel.setAttribute('aria-live', 'polite');
     panel.hidden = true;
-    panel.innerHTML = `
+    panel.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 패널 골격 — 정적 태그 + t() 번역 사전만
+      `
       <div class="panel-head">
         <div class="tabs" role="tablist">
           <button type="button" role="tab" data-tab="word" aria-selected="true">${t('panel.tab.word')}</button>
@@ -343,7 +345,8 @@ export const reader = {
 
   renderEmptyPanel() {
     if (!this.$panelBody) return;
-    this.$panelBody.innerHTML = `
+    this.$panelBody.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 빈 패널 안내 — t() 번역 사전만
+      `
       <div class="panel-empty">
         <h2>${t('panel.emptyTitle')}</h2>
         <p class="muted">${t('panel.emptyBody')}</p>
@@ -359,7 +362,7 @@ export const reader = {
   setLoading(on) {
     const more = this.root?.querySelector('#readerMore');
     if (!more) return;
-    more.innerHTML = on ? `<p class="muted loading-line" role="status">${t('reader.loading')}</p>` : '';
+    more.innerHTML = on ? `<p class="muted loading-line" role="status">${t('reader.loading')}</p>` : '';  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 로딩 안내 — t('reader.loading')만
   },
 
   showLoadError(err) {
@@ -369,7 +372,8 @@ export const reader = {
     const href = this.source === 'wiki'
       ? `https://simple.wikipedia.org/wiki/${encodeURIComponent(this.book.wiki || '')}`
       : `https://www.gutenberg.org/ebooks/${this.book.id}`;
-    more.innerHTML = `
+    more.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — escapeHtml(msg)·t()·encodeURIComponent(href)만 조합
+      `
       <div class="empty-card">
         <h2>${t('reader.failed')}</h2>
         <p>${escapeHtml(msg)}</p>
@@ -419,7 +423,8 @@ export const reader = {
     const more = this.root.querySelector('#readerMore');
     const start = this.rendered;
     if (start >= this.paras.length) {
-      if (more) more.innerHTML = `<p class="muted end-line">— ${t('reader.source')}: ${this.sourceLabel()} —</p>`;
+      if (more) more.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t()와 sourceLabel() 상수 문구('Project Gutenberg #'+숫자 id)만
+        `<p class="muted end-line">— ${t('reader.source')}: ${this.sourceLabel()} —</p>`;
       return;
     }
     let words = 0;
@@ -439,9 +444,11 @@ export const reader = {
     }
     if (more) {
       if (this.rendered < this.paras.length) {
-        more.innerHTML = `<button type="button" class="btn ghost wide" data-act="more">${t('reader.loadMore')}</button>`;
+        more.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t('reader.loadMore') 정적 버튼
+          `<button type="button" class="btn ghost wide" data-act="more">${t('reader.loadMore')}</button>`;
       } else {
-        more.innerHTML = `<p class="muted end-line">— ${t('reader.source')}: ${this.sourceLabel()} —</p>`;
+        more.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t()와 sourceLabel() 상수 문구만
+          `<p class="muted end-line">— ${t('reader.source')}: ${this.sourceLabel()} —</p>`;
       }
     }
     if (first) this.updateProgress();
@@ -544,7 +551,8 @@ export const reader = {
     if (!this.cur) return;
     const body = this.$panelBody;
     const w = this.cur.word;
-    body.innerHTML = `<p class="muted loading-line" role="status">${t('common.loading')}</p>`;
+    body.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 로딩 안내 — t('common.loading')만
+      `<p class="muted loading-line" role="status">${t('common.loading')}</p>`;
     const data = await this.lookup(w);
     if (!this.cur) return;
     this.cur.base = data.base; this.cur.pos = data.pos; this.cur.gloss = data.gloss;
@@ -565,7 +573,7 @@ export const reader = {
     };
     // ① 위키낱말사전 한국어 뜻 + ② 영어 사전 — 없을 때만 부른다(이미 내장 사전에 있으면 굳이 네트워크를 쓰지 않는다)
     const jobs = [];
-    if (!out.gloss) jobs.push(api.getKoreanGloss(word).then(r => { out.ko = r.lines || []; if (out.ko.length) out.sources.push('wiktionary'); }).catch(() => {}));
+    if (!out.gloss) jobs.push(api.getKoreanGloss(word).then(r => { out.ko = r.lines || []; if (out.ko.length) out.sources.push('wiktionary'); }).catch(() => {}));  // nextsast:ignore KR-GOV-KISA-4-03-EXCEPT-001 — 선택 기능(한국어 뜻 조회) 실패를 무시 — 없으면 원문만 표시
     jobs.push(api.getDefinition(word).then(r => {
       const entries = r.entries || [];
       if (entries.length) {
@@ -579,7 +587,7 @@ export const reader = {
         }
         if (!out.pos) out.pos = entries[0].pos || '';
       }
-    }).catch(() => {}));
+    }).catch(() => {}));  // nextsast:ignore KR-GOV-KISA-4-03-EXCEPT-001 — 선택 기능(영어 사전 조회) 실패를 무시 — 없으면 빈 값 유지
     await Promise.all(jobs);
     if (!out.gloss && out.ko.length) { out.gloss = out.ko[0]; out.glossIsKo = true; }
     if (out.gloss) lexicon.set(key, out);
@@ -623,7 +631,8 @@ export const reader = {
     }
     if (d.note) {
       const box = el('div', 'note-box');
-      box.innerHTML = `<strong>${d.grammar ? t('panel.grammar') : t('panel.note')}</strong><p></p>`;
+      box.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 라벨만
+        `<strong>${d.grammar ? t('panel.grammar') : t('panel.note')}</strong><p></p>`;
       box.querySelector('p').textContent = d.note;
       card.appendChild(box);
     }
@@ -725,7 +734,8 @@ export const reader = {
   async renderSentencePanel() {
     const body = this.$panelBody;
     if (!this.cur) {
-      body.innerHTML = `<p class="muted">${t('panel.emptyTitle')}</p>`;
+      body.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t('panel.emptyTitle')만
+        `<p class="muted">${t('panel.emptyTitle')}</p>`;
       return;
     }
     const s = this.cur.sentence;
@@ -874,7 +884,8 @@ export const reader = {
     const exist = bookmarks.get(key, pi);
     const ch = this.chapterOf(pi);
     const sheet = el('div', 'chapter-sheet');
-    sheet.innerHTML = `
+    sheet.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 북마크 시트 — 정적 태그 + t()만(내용은 textContent로 채움)
+      `
       <div class="sheet-card" role="dialog" aria-modal="true" aria-label="${t('reader.bookmark')}">
         <div class="sheet-head">
           <h2>${t('reader.bookmark')}</h2>
@@ -1022,7 +1033,8 @@ export const reader = {
 
   openChapters() {
     const sheet = el('div', 'chapter-sheet');
-    sheet.innerHTML = `
+    sheet.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 장 목차 시트 — 정적 태그 + t()만
+      `
       <div class="sheet-card" role="dialog" aria-modal="true" aria-label="${t('reader.chapters')}">
         <div class="sheet-head">
           <h2>${t('reader.chapters')}</h2>
@@ -1035,7 +1047,8 @@ export const reader = {
       </div>`;
     const ul = sheet.querySelector('.chapter-list');
     if (!this.chapters.length) {
-      ul.innerHTML = `<li class="muted">${lang() === 'ko' ? '이 책은 장 제목이 없어 처음부터 이어 읽습니다.' : 'No chapter headings in this text.'}</li>`;
+      ul.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 정적 안내 문구(ko/en 상수)
+        `<li class="muted">${lang() === 'ko' ? '이 책은 장 제목이 없어 처음부터 이어 읽습니다.' : 'No chapter headings in this text.'}</li>`;
     } else {
       for (const c of this.chapters) {
         const li = el('li');

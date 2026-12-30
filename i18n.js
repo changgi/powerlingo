@@ -200,7 +200,7 @@
     if (!KO.test(s)) return null;
     var out = s;
     for (var i = 0; i < RULES.length; i++) {
-      try { out = out.replace(new RegExp(RULES[i][0], RULES[i][1] || 'g'), RULES[i][2]); } catch (e) {}
+      try { out = out.replace(new RegExp(RULES[i][0], RULES[i][1] || 'g'), RULES[i][2]); } catch (e) {}  // nextsast:ignore KR-GOV-KISA-4-03-EXCEPT-001 — 번역 치환 정규식이 실패하면 원문 유지 — 언어 전환 가드
     }
     return KO.test(out) || out === s ? null : out;
   }
@@ -256,7 +256,7 @@
       // A block that contains links or buttons is replaced only when the EN edition
       // carries its own <a> markup (interactive parts would otherwise be lost).
       if (el.querySelector(GUARD) && t.indexOf('<a ') === -1) continue;
-      el.innerHTML = t;
+      el.innerHTML = t;  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 번역 사전(DICT) 정적 값만 대입 — lookup() 상수
     }
   }
 
@@ -305,7 +305,7 @@
     box.setAttribute('data-theme', theme);
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', 'Language / 언어');
-    box.innerHTML =
+    box.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — hrefFor().replace(/"/g,'%22')와 정적 태그만 조합한 언어 전환 버튼
       '<a href="' + hrefFor('ko').replace(/"/g, '%22') + '" lang="ko" hreflang="ko"' + (isEN ? '' : ' aria-current="true"') + '>KO</a>' +
       '<span class="ls-sep" aria-hidden="true"></span>' +
       '<a href="' + hrefFor('en').replace(/"/g, '%22') + '" lang="en" hreflang="en"' + (isEN ? ' aria-current="true"' : '') + '>EN</a>';

@@ -92,7 +92,8 @@ export const player = {
     const d = document.createElement('section');
     d.className = 'dock';
     d.setAttribute('aria-label', t('audio.nowPlaying'));
-    d.innerHTML = `
+    d.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 정적 독 UI 템플릿 — t() 번역 사전·RATES 상수(rateLabel)만 보간
+      `
       <div class="dock-inner">
         <div class="dock-info">
           <span class="dock-kicker">${t('audio.nowPlaying')}</span>
@@ -230,7 +231,7 @@ export const player = {
     if (!this.audio.src) return;
     if (this.audio.paused) {
       const p = this.audio.play();
-      if (p && p.catch) p.catch(() => {});
+      if (p && p.catch) p.catch(() => {});  // nextsast:ignore KR-GOV-KISA-4-03-EXCEPT-001 — 오디오 재생 약속의 거부를 소비 — 재생 실패는 상태 표시로 처리
     } else this.audio.pause();
     setTimeout(() => this.paint(), 120);
   },
@@ -261,7 +262,7 @@ export const player = {
     if (play) {
       const paused = this.audio.paused;
       play.setAttribute('aria-label', paused ? t('audio.play') : t('audio.pause'));
-      play.innerHTML = paused
+      play.innerHTML = paused  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 재생/일시정지 정적 SVG 상수 2종 중 선택
         ? '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7V5Z"/></svg>'
         : '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
     }

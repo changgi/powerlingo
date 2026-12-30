@@ -263,7 +263,8 @@ export function renderReview(root, params) {
   const wrap = el('div', 'view review');
 
   const head = el('section', 'page-head');
-  head.innerHTML = `<h1>${t('review.title')}</h1><p class="lede">${t('review.lede')}</p>`;
+  head.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 제목·리드만
+    `<h1>${t('review.title')}</h1><p class="lede">${t('review.lede')}</p>`;
   wrap.appendChild(head);
 
   const stats = el('section', 'stats');
@@ -312,7 +313,8 @@ export function renderReview(root, params) {
   const paintStats = () => {
     const r = reviewStore.all();
     const counts = srs.counts(all.map(keyOf));
-    stats.innerHTML = `
+    stats.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 숫자 통계값(all.length·counts·rounds)과 t()만
+      `
       <div class="stat"><span class="stat-k">${t('review.statWords')}</span><strong class="stat-v">${all.length}</strong></div>
       <div class="stat"><span class="stat-k">${t('review.statDue')}</span><strong class="stat-v">${counts.today}</strong></div>
       <div class="stat"><span class="stat-k">${t('review.statRounds')}</span><strong class="stat-v">${r.rounds || 0}</strong></div>
@@ -353,7 +355,8 @@ export function renderReview(root, params) {
     body.innerHTML = '';
     if (!all.length) {
       const empty = el('div', 'empty-card');
-      empty.innerHTML = `<h2>${t('review.emptyTitle')}</h2>
+      empty.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 빈 상태 문구만
+        `<h2>${t('review.emptyTitle')}</h2>
         <p class="muted">${t('review.emptyBody')}</p>
         <p class="row-actions"><a class="btn primary" href="#/find">${t('review.emptyCta')}</a>
         <a class="btn ghost" href="#/words">${t('review.toWords')}</a></p>`;
@@ -362,7 +365,8 @@ export function renderReview(root, params) {
     }
     if (!session.deck.length && !session.items.length) {
       const empty = el('div', 'empty-card');
-      empty.innerHTML = `<h2>${t('review.scopeEmptyTitle')}</h2>
+      empty.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 문구만
+        `<h2>${t('review.scopeEmptyTitle')}</h2>
         <p class="muted">${t('review.scopeEmptyBody')}</p>
         <p class="row-actions"><button type="button" class="btn primary" data-act="scopeAll">${t('review.scopeSeeAll')}</button>
         <a class="btn ghost" href="#/words">${t('review.toWords')}</a></p>`;
@@ -390,7 +394,8 @@ function paintCard(body, paint, paintStats) {
   const s = session;
   if (!s.deck.length) {
     const w = el('div', 'empty-card');
-    w.innerHTML = `<h2>${t('review.emptyTitle')}</h2><p class="muted">${t('review.cardNoGloss')}</p>
+    w.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 문구만
+      `<h2>${t('review.emptyTitle')}</h2><p class="muted">${t('review.cardNoGloss')}</p>
       <p class="row-actions"><a class="btn ghost" href="#/words">${t('review.toWords')}</a></p>`;
     body.appendChild(w);
     return;
@@ -405,7 +410,8 @@ function paintCard(body, paint, paintStats) {
   card.setAttribute('aria-label', t('review.flipHint'));
 
   const prog = el('p', 'flash-progress');
-  prog.innerHTML = `<span>${t('review.cardProgress', { n: s.i + 1, total: s.deck.length })}</span>
+  prog.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 진행 카운터(숫자 n/total)만
+    `<span>${t('review.cardProgress', { n: s.i + 1, total: s.deck.length })}</span>
     <span class="flash-streak">${t('review.streakNow', { n: s.streak })}</span>`;
   card.appendChild(prog);
 
@@ -484,7 +490,8 @@ function paintCard(body, paint, paintStats) {
 function paintCardDone(body, paint, paintStats) {
   const s = session;
   const done = el('section', 'review-done');
-  done.innerHTML = `<h2>${t('review.doneTitle')}</h2>
+  done.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 완료 문구와 숫자(right·wrong·best)만
+    `<h2>${t('review.doneTitle')}</h2>
     <p class="lede">${t('review.doneLine', { n: s.right + s.wrong, r: s.right, w: s.wrong })}</p>
     <p class="review-best">${t('review.bestStreak', { n: reviewStore.all().best || 0 })}</p>
     <p class="row-actions">
@@ -522,7 +529,8 @@ function paintQuiz(body, paint, paintStats) {
 
   if (!s.items.length) {
     const empty = el('div', 'empty-card');
-    empty.innerHTML = `<h2>${t('review.quizNeedTitle')}</h2>
+    empty.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 문구만
+      `<h2>${t('review.quizNeedTitle')}</h2>
       <p class="muted">${t('review.quizNeedBody')}</p>
       <p class="row-actions"><a class="btn ghost" href="#/words">${t('review.toWords')}</a></p>`;
     body.appendChild(empty);
@@ -533,7 +541,8 @@ function paintQuiz(body, paint, paintStats) {
   const it = s.items[s.i];
   const card = el('article', 'quiz');
   const prog = el('p', 'flash-progress');
-  prog.innerHTML = `<span>${t('review.cardProgress', { n: s.i + 1, total: s.items.length })}</span>
+  prog.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 진행 카운터(숫자 n/total)만
+    `<span>${t('review.cardProgress', { n: s.i + 1, total: s.items.length })}</span>
     <span class="flash-streak">${t('review.streakNow', { n: s.streak })}</span>`;
   card.appendChild(prog);
 
@@ -612,7 +621,8 @@ function paintQuiz(body, paint, paintStats) {
 function paintQuizDone(body, paint, paintStats) {
   const s = session;
   const done = el('section', 'review-done');
-  done.innerHTML = `<h2>${t('review.doneTitle')}</h2>
+  done.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 완료 문구와 숫자만
+    `<h2>${t('review.doneTitle')}</h2>
     <p class="lede">${t('review.doneLine', { n: s.right + s.wrong, r: s.right, w: s.wrong })}</p>
     <p class="review-best">${t('review.bestStreak', { n: reviewStore.all().best || 0 })}</p>
     <p class="row-actions">
@@ -633,7 +643,8 @@ function paintDictation(body, paint, paintStats) {
   const s = session;
   if (!s.items.length) {
     const empty = el('div', 'empty-card');
-    empty.innerHTML = `<h2>${t('review.quizNeedTitle')}</h2>
+    empty.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 문구만
+      `<h2>${t('review.quizNeedTitle')}</h2>
       <p class="muted">${t('review.dictationNeed')}</p>
       <p class="row-actions"><a class="btn ghost" href="#/words">${t('review.toWords')}</a></p>`;
     body.appendChild(empty);
@@ -644,7 +655,8 @@ function paintDictation(body, paint, paintStats) {
   const it = s.items[s.i];
   const card = el('article', 'quiz dictation');
   const prog = el('p', 'flash-progress');
-  prog.innerHTML = `<span>${t('review.cardProgress', { n: s.i + 1, total: s.items.length })}</span>
+  prog.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 진행 카운터(숫자 n/total)만
+    `<span>${t('review.cardProgress', { n: s.i + 1, total: s.items.length })}</span>
     <span class="flash-streak">${t('review.streakNow', { n: s.streak })}</span>`;
   card.appendChild(prog);
 
@@ -752,7 +764,8 @@ function playNextSentence() {
 function paintDictationDone(body, paint, paintStats) {
   const s = session;
   const done = el('section', 'review-done');
-  done.innerHTML = `<h2>${t('review.doneTitle')}</h2>
+  done.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 완료 문구와 숫자만
+    `<h2>${t('review.doneTitle')}</h2>
     <p class="lede">${t('review.doneLine', { n: s.right + s.wrong, r: s.right, w: s.wrong })}</p>
     <p class="review-best">${t('review.bestStreak', { n: reviewStore.all().best || 0 })}</p>
     <p class="row-actions">

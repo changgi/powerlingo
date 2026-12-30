@@ -180,7 +180,8 @@ export function renderHub(root) {
   const wrap = el('div', 'view hub');
 
   const hero = el('section', 'hero');
-  hero.innerHTML = `
+  hero.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 허브 문구만
+    `
     <p class="kicker">${t('app.kicker')}</p>
     <h1>${t('hub.title')}</h1>
     <p class="lede">${t('hub.lede')}</p>`;
@@ -200,7 +201,8 @@ export function renderHub(root) {
   const readCount = Object.values(progress.all()).filter(v => v.pct > 0 || v.opened).length;
   const listenMin = Math.round(listening.get() / 60);
   const streak = days.streak();
-  stats.innerHTML = `
+  stats.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 숫자 통계(wordCount·readCount·listenMin·streak)와 t()만
+    `
     <div class="stat"><span class="stat-k">${t('hub.statWords')}</span><strong class="stat-v">${wordCount}</strong></div>
     <div class="stat"><span class="stat-k">${t('hub.statRead')}</span><strong class="stat-v">${readCount}</strong></div>
     <div class="stat"><span class="stat-k">${t('hub.statListen')}</span><strong class="stat-v">${listenMin}<small>${t('common.min')}</small></strong></div>
@@ -219,7 +221,8 @@ export function renderHub(root) {
       const card = el('a', 'cont-card');
       card.href = continueHref(c);
       const pct = Math.max(0, Math.min(100, c.pct || 0));
-      card.innerHTML = `<span class="cont-title"></span><span class="cont-where"></span><span class="cont-bar"><i style="transform:scaleX(${pct / 100})"></i></span><span class="cont-pct">${t('reader.progress', { n: pct })}</span>`;
+      card.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 숫자 pct와 t()만 — 제목·위치는 textContent로 채움
+        `<span class="cont-title"></span><span class="cont-where"></span><span class="cont-bar"><i style="transform:scaleX(${pct / 100})"></i></span><span class="cont-pct">${t('reader.progress', { n: pct })}</span>`;
       card.querySelector('.cont-title').textContent = c.ko && lang() === 'ko' ? c.ko : c.title;
       card.querySelector('.cont-where').textContent = positionText(c);
       row.appendChild(card);
@@ -242,7 +245,8 @@ export function renderHub(root) {
   for (const c of cards) {
     const a = el('a', `source s-${c.key}`);
     a.href = c.href;
-    a.innerHTML = `<span class="src-mark" aria-hidden="true">${c.mark}</span>
+    a.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — 정적 cards 배열 상수(c.mark·c.key)와 t()만
+      `<span class="src-mark" aria-hidden="true">${c.mark}</span>
       <strong class="src-name">${t(`src.${c.key}.name`)}</strong>
       <span class="src-desc">${t(`src.${c.key}.desc`)}</span>
       <span class="src-go">${t(`src.${c.key}.action`)} →</span>`;
@@ -335,7 +339,8 @@ export async function renderFind(root, params) {
   root.innerHTML = '';
   const wrap = el('div', 'view find');
   const head = el('section', 'page-head');
-  head.innerHTML = `<h1>${t('find.title')}</h1><p class="lede">${t('find.lede')}</p>`;
+  head.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 제목·리드만
+    `<h1>${t('find.title')}</h1><p class="lede">${t('find.lede')}</p>`;
   wrap.appendChild(head);
 
   const seOnly = params.get('se') === '1';
@@ -446,7 +451,8 @@ export async function renderAudio(root) {
   root.innerHTML = '';
   const wrap = el('div', 'view audio');
   const head = el('section', 'page-head');
-  head.innerHTML = `<h1>${t('audio.title')}</h1><p class="lede">${t('audio.lede')}</p>`;
+  head.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 제목·리드만
+    `<h1>${t('audio.title')}</h1><p class="lede">${t('audio.lede')}</p>`;
   wrap.appendChild(head);
 
   // 바로 들을 수 있는 책(카탈로그 중 LibriVox 번호가 있는 것)
@@ -547,7 +553,8 @@ export async function renderWiki(root) {
   root.innerHTML = '';
   const wrap = el('div', 'view wiki');
   const head = el('section', 'page-head');
-  head.innerHTML = `<h1>${t('wiki.title')}</h1><p class="lede">${t('wiki.lede')}</p>`;
+  head.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 제목·리드만
+    `<h1>${t('wiki.title')}</h1><p class="lede">${t('wiki.lede')}</p>`;
   wrap.appendChild(head);
 
   const box = el('section', 'catalog');
@@ -591,7 +598,8 @@ export async function renderWiki(root) {
   for (const title of WIKI_SUGGESTIONS) {
     const a = el('a', 'wiki-tile');
     a.href = `#/read?wiki=${encodeURIComponent(title)}`;
-    a.innerHTML = `<span class="wiki-tile-title"></span><span class="wiki-tile-go">${t('wiki.read')} →</span>`;
+    a.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t('wiki.read')만
+      `<span class="wiki-tile-title"></span><span class="wiki-tile-go">${t('wiki.read')} →</span>`;
     a.querySelector('.wiki-tile-title').textContent = title;
     grid.appendChild(a);
   }
@@ -662,7 +670,8 @@ export function renderWords(root) {
   root.innerHTML = '';
   const wrap = el('div', 'view words');
   const head = el('section', 'page-head');
-  head.innerHTML = `<h1>${t('words.title')}</h1><p class="lede">${t('words.lede')}</p>`;
+  head.innerHTML =  // nextsast:ignore KR-GOV-KISA-1-04-XSS-001 — t() 번역 제목·리드만
+    `<h1>${t('words.title')}</h1><p class="lede">${t('words.lede')}</p>`;
   wrap.appendChild(head);
 
   const all = wordStore.all();
